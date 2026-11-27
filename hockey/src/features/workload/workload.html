@@ -45,13 +45,25 @@
         <div class="ctitle"><div class="cdot"></div>28-Day Load &amp; ACWR</div>
         <label style="font-size:10px;color:var(--tan);font-family:var(--fm);letter-spacing:0.5px;display:flex;align-items:center;gap:6px;">
           ATHLETE
-          <select id="kx-athlete-sel" data-onchange="renderKXTrend()" style="background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:5px 10px;color:var(--text);font-family:var(--fm);font-size:11px;">
+          <select id="kx-athlete-sel" data-onchange="renderKXTrend();renderKXCalendar()" style="background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:5px 10px;color:var(--text);font-family:var(--fm);font-size:11px;">
             <option value="">Team average</option>
           </select>
         </label>
       </div>
       <div style="font-size:10px;color:var(--text3);font-family:var(--fm);letter-spacing:0.5px;margin-bottom:6px;" id="kx-trend-label">DAILY HOCKEY LOAD (BARS) · ACWR (LINE)</div>
       <div class="cw" style="height:220px;"><canvas id="kx-trend-chart" role="img" aria-label="Daily hockey load and ACWR over 28 days">Daily hockey load bars with the acute:chronic workload ratio as a line.</canvas></div>
+    </div>
+
+    <!-- KINEXON 14-DAY CALENDAR (red / yellow / green, same layout as Volleyball's) -->
+    <div class="card" style="margin-bottom:14px;">
+      <div class="card-header" style="margin-bottom:10px;flex-wrap:wrap;gap:10px;">
+        <div class="ctitle"><div class="cdot"></div>14-Day Load Calendar</div>
+        <div id="kx-cal-label" style="font-size:10px;font-family:var(--fm);color:var(--text3);">Team averages · pick an athlete above or click a row to filter</div>
+      </div>
+      <div style="display:flex;gap:16px;margin-bottom:10px;flex-wrap:wrap;">
+        <span id="kx-cal-legend" style="font-size:9px;font-family:var(--fm);color:var(--text3);display:flex;align-items:center;gap:8px;flex-wrap:wrap;"></span>
+      </div>
+      <div id="kx-calendar" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;"></div>
     </div>
 
     <!-- FIRSTBEAT HISTORY (before the switch to Kinexon) -->

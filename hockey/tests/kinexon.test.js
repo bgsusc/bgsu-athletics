@@ -118,3 +118,14 @@ test('kinexon: demo data has recent Kinexon sessions for every tested player, wi
   assert.ok(newestFb<oldestKx,'Firstbeat history ends before Kinexon starts');
   assert.ok(new Set(kx.map(s=>s.kinexon_session_type)).has('Game'));
 });
+
+test('kinexon: 14-day calendar bands are green below, yellow inside and red above each range',async()=>{
+  const {createModule}=await import('../src/features/workload/workload.js');
+  const m=createModule({document:{},window:{},api:{}});
+  const G='rgba(74,222,128,0.75)',Y='rgba(252,211,77,0.75)',R='rgba(248,113,113,0.75)';
+  const {load,exertions,skating}=m.KX_CAL_BANDS;
+  assert.deepEqual([170,180,250,251].map(v=>m.kxBandColor(v,load.lo,load.hi)),[G,Y,Y,R]);
+  assert.deepEqual([4,5,10,11].map(v=>m.kxBandColor(v,exertions.lo,exertions.hi)),[G,Y,Y,R]);
+  assert.deepEqual([8.5,9,13,13.5].map(v=>m.kxBandColor(v,skating.lo,skating.hi)),[G,Y,Y,R]);
+  assert.equal(m.kxBandColor(null,1,2),'var(--bg3)','no data stays neutral');
+});

@@ -627,7 +627,7 @@ function renderKX(){
     athSel.innerHTML='<option value="">Team average</option>'+withData.map(a=>`<option value="${a.id}">${a._canonicalName||a.name} (${a.pos})</option>`).join('');
     if(cur&&withData.some(a=>String(a.id)===cur)) athSel.value=cur;
   }
-  renderKXKpis(); renderKXBoard(); renderKXTrend();
+  renderKXKpis(); renderKXBoard(); renderKXTrend(); renderKXCalendar();
 }
 
 function kxSelectedDate(){return document.getElementById('kx-date-sel')?.value||kxDates()[0]||null;}
@@ -699,7 +699,7 @@ function renderKXBoard(){
 
 function kxFocusRow(id){
   const sel=document.getElementById('kx-athlete-sel');
-  if(sel){sel.value=String(id);renderKXTrend();}
+  if(sel){sel.value=String(id);renderKXTrend();renderKXCalendar();}
 }
 
 // 28 days ending on the selected session: daily load bars (one player, or the team
@@ -733,7 +733,68 @@ function renderKXTrend(){
   });
 }
 
+
+// 14-day red / yellow / green calendar ending on the selected session (same layout as
+// Volleyball's). Each day shows the team average of players who skated that day, or one
+// player's numbers when an athlete is picked. Bands are PLACEHOLDERS set from the first
+// Kinexon exports (practice averages ≈160–225 load, 4–7 exertions, 10–12 min skating):
+// adjust KX_CAL_BANDS when the staff settle on their own thresholds.
+const KX_CAL_BANDS={
+  load:     {label:'LOAD',  key:'kinexon_load',        lo:180, hi:250, fmt:v=>Math.round(v), legend:'Load: <180 / 180–250 / >250'},
+  exertions:{label:'EXERT', key:'kinexon_exertions',   lo:5,   hi:10,  fmt:v=>v.toFixed(1),   legend:'Exertions: <5 / 5–10 / >10'},
+  skating:  {label:'SKATE', key:'kinexon_skating_min', lo:9,   hi:13,  fmt:v=>kxMmss(v),      legend:'Skating: <9 / 9–13 / >13 min'},
+};
+function kxBandColor(v,lo,hi){
+  if(v==null||isNaN(v)) return 'var(--bg3)';
+  if(v>hi)  return 'rgba(248,113,113,0.75)';  // red
+  if(v>=lo) return 'rgba(252,211,77,0.75)';   // yellow
+  return           'rgba(74,222,128,0.75)';   // green
+}
+
+function renderKXCalendar(){
+  const cal=document.getElementById('kx-calendar');
+  if(!cal) return;
+  const legend=document.getElementById('kx-cal-legend');
+  if(legend) legend.innerHTML=
+    `<span style="background:rgba(74,222,128,0.75);border-radius:3px;padding:2px 6px;color:#fff;">LOW</span>`+
+    `<span style="background:rgba(252,211,77,0.75);border-radius:3px;padding:2px 6px;color:#1a0a00;">MED</span>`+
+    `<span style="background:rgba(248,113,113,0.75);border-radius:3px;padding:2px 6px;color:#fff;">HIGH</span>`+
+    Object.values(KX_CAL_BANDS).map(b=>`<span style="margin-left:6px;">${b.legend}</span>`).join('');
+  const end=kxSelectedDate();
+  if(!end){cal.innerHTML=`<div style="grid-column:1/-1;text-align:center;padding:16px;color:var(--text3);font-family:var(--fm);font-size:11px;">No Kinexon sessions yet.</div>`;return;}
+  const all=context.api.getKinexonHockeyDays();
+  const athId=document.getElementById('kx-athlete-sel')?.value;
+  const athlete=athId?context.api.rosterAthletes().find(a=>String(a.id)===athId):null;
+  const lbl=document.getElementById('kx-cal-label');
+  if(lbl) lbl.textContent=athlete?`${athlete._canonicalName||athlete.name} · choose "Team average" above for the team view`:'Team averages · pick an athlete above or click a row to filter';
+  const perPlayer=(athlete?[athlete]:context.api.rosterAthletes()).map(a=>context.api.kinexonDaysForAthlete(a,all));
+  const shift=(iso,n)=>{const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+  const today=new Date().toISOString().slice(0,10);
+  cal.innerHTML=Array.from({length:14},(_,i)=>shift(end,i-13)).map(date=>{
+    const ss=perPlayer.map(ds=>ds.find(d=>d.test_date===date)).filter(Boolean);
+    const has=ss.length>0;
+    const dt=new Date(date+'T12:00:00');
+    const isEnd=date===end;
+    const type=has?[...new Set(ss.map(s=>s.kinexon_session_type).filter(Boolean))].join(' / '):'';
+    const tiles=has?Object.values(KX_CAL_BANDS).map(b=>{
+      const v=kxAvg(ss.map(s=>s[b.key]));
+      return `<div style="background:${kxBandColor(v,b.lo,b.hi)};border-radius:3px;padding:3px 5px;">
+        <div style="font-size:8px;color:rgba(255,255,255,0.7);font-family:var(--fm);">${b.label}</div>
+        <div style="font-size:13px;font-family:var(--fh);color:#fff;font-weight:700;">${v!=null?b.fmt(v):'—'}</div>
+      </div>`;}).join(''):'';
+    return `<div style="background:${has?'var(--bg2)':'var(--bg)'};border:1px solid ${isEnd?'var(--orange)':date===today?'rgba(254,80,0,0.3)':'var(--border)'};border-radius:var(--r);padding:8px 6px;min-height:118px;${has?'':'opacity:0.4;'}">
+      <div style="font-family:var(--fh);font-size:9px;color:${isEnd?'var(--orange)':'var(--text3)'};letter-spacing:0.5px;margin-bottom:2px;">${dt.toLocaleDateString('en-US',{weekday:'short'})}</div>
+      <div style="font-family:var(--fm);font-size:10px;color:${isEnd?'var(--orange)':'var(--text)'};margin-bottom:2px;font-weight:${isEnd?'700':'400'};">${dt.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</div>
+      <div style="font-family:var(--fm);font-size:8px;color:var(--text3);margin-bottom:5px;min-height:10px;">${type}${has&&!athlete?` · ${ss.length}`:''}</div>
+      ${has?`<div style="display:flex;flex-direction:column;gap:4px;">${tiles}</div>`:`<div style="font-size:9px;color:var(--text3);font-family:var(--fm);margin-top:8px;">No session</div>`}
+    </div>`;
+  }).join('');
+}
+
 return Object.defineProperties({}, {
+  renderKXCalendar: {enumerable:true, configurable:true, get:()=>renderKXCalendar},
+  KX_CAL_BANDS: {enumerable:true, configurable:true, get:()=>KX_CAL_BANDS},
+  kxBandColor: {enumerable:true, configurable:true, get:()=>kxBandColor},
   renderKX: {enumerable:true, configurable:true, get:()=>renderKX},
   renderKXKpis: {enumerable:true, configurable:true, get:()=>renderKXKpis},
   renderKXBoard: {enumerable:true, configurable:true, get:()=>renderKXBoard},
