@@ -1,0 +1,5 @@
+# Sports in the shared Hockey Supabase project that the live site connects to the
+# database. Add a folder here only after its tables exist (its supabase/schema.sql has
+# been applied). Baseball and Men's Basketball also have their own repo variables.
+baseball
+mens-basketball

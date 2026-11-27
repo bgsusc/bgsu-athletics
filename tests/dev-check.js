@@ -1,3 +1,4 @@
+import {sports} from '../src/sports.js';
 // Starts the unified dev server on a spare port, checks the mounted paths, and stops it.
 import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -10,9 +11,7 @@ try{
   assert.match((await get('/')).body,/portal-root/);
   assert.equal((await get('/hockey')).location,'/hockey/');
   assert.match((await get('/hockey/')).body,/hockey-app/);
-  assert.match((await get('/volleyball/')).body,/volleyball-app/);
-  assert.match((await get('/baseball/')).body,/baseball-app/);
-  assert.match((await get('/mens-basketball/')).body,/mens-basketball-app/);
+  for(const s of sports) assert.match((await get(`/${s.id}/`)).body,new RegExp(`${s.id}-app`),s.id);
   console.log('PASS dev server serves portal and every sport');
 }finally{child.kill();}
 process.exit(0);

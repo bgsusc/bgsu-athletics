@@ -10,7 +10,8 @@ const portalPage=page('<!doctype html><html><body><div id="portal-root"></div></
 const base='http://localhost/';
 
 test('registry defines every sport with required fields',()=>{
-  assert.deepEqual(sports.map(s=>s.id),['hockey','volleyball','baseball','mens-basketball']);
+  assert.deepEqual(sports.map(s=>s.id),['hockey','volleyball','baseball','mens-basketball','football','mens-cross-country','mens-golf','mens-soccer',
+    'womens-basketball','womens-cross-country','womens-golf','gymnastics','womens-soccer','softball','swimming-diving','womens-tennis','womens-track-field']);
   for(const s of sports)for(const key of ['id','name','description','icon','path','enabled','order'])assert.ok(s[key]!==undefined,`${s.id}.${key}`);
 });
 test('disabled and malformed sports are hidden; order is respected',()=>{

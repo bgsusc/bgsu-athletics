@@ -22,3 +22,9 @@ mens-basketball/dist/
 mens-basketball/.env*
 !mens-basketball/.env.example
 mens-basketball/test-results/
+
+# Every sport folder (generated sports included)
+*/dist/
+*/.env*
+!*/.env.example
+*/test-results/

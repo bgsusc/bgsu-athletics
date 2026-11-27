@@ -5,7 +5,7 @@ A small Vite + vanilla JS landing page that lists the independent sport dashboar
 ## Run locally (one command, one port)
 
 ```powershell
-npm.cmd run install:all   # root + hockey + volleyball + baseball dependencies (npm ci)
+npm.cmd run install:all   # root + every sport (npm ci)
 npm.cmd run dev           # http://127.0.0.1:5170/  (PORT=... to change)
 ```
 
@@ -26,9 +26,14 @@ Cards are plain links with registry-relative paths (`hockey/`), so direct URLs, 
 
 ## Add a sport
 
-1. Create the independent app folder at the repo root (e.g. `basketball/` with `index.html`, `package.json`, Vite config using `base: './'`).
-2. Add one entry to `src/sports.js` (`id, name, description, icon (inline SVG), path: 'basketball/', enabled, order`).
-3. Done: dev, build and the card list read the registry. Set `enabled: false` to hide it. Add `npm ci --prefix basketball` to `install:all` in `package.json`.
+1. Add an entry to `SPORTS` in `tools/new-sport.mjs` (name, folder, table prefix, positions or
+   event groups with common spellings, baseline norms), then run `npm run new-sport -- <id>`.
+   It copies the Men's Basketball baseline into `<folder>/` with its own `src/sport.config.js`,
+   labels and `supabase/schema.sql`.
+2. Add a card to `src/sports.js` (`id` = folder, `path: '<folder>/'`). Dev, build, install,
+   tests and the deploy workflow pick it up from there.
+3. Database (shared Hockey project): allow the sport id in `private.sport_access`, apply the
+   sport's `supabase/schema.sql`, then list the folder in `supabase/shared/connected-sports.txt`.
 
 ## Tests
 

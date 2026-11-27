@@ -24,10 +24,7 @@ jobs:
           cache: npm
           cache-dependency-path: |
             package-lock.json
-            hockey/package-lock.json
-            volleyball/package-lock.json
-            baseball/package-lock.json
-            mens-basketball/package-lock.json
+            */package-lock.json
 
       - name: Install dependencies (lockfiles)
         run: npm run install:all
@@ -42,9 +39,13 @@ jobs:
           for sport in hockey volleyball; do
             (cd $sport && ls tests/*.test.js | grep -v integrity | xargs node --test --test-name-pattern="$RUN")
           done
-          # Baseball has no private reference file, so its whole unit suite runs in CI.
-          npm test --prefix baseball
-          npm test --prefix mens-basketball
+          # Every other sport has no private reference file, so its whole unit suite runs in CI.
+          for dir in */; do
+            sport=${dir%/}
+            [ -f "$sport/package.json" ] && [ -f "$sport/index.html" ] || continue
+            case "$sport" in hockey|volleyball) continue;; esac
+            echo "::group::$sport unit tests"; npm test --prefix "$sport"; echo "::endgroup::"
+          done
 
       # Supabase values are optional repository VARIABLES (not secrets): VITE_ values are
       # public in the built JS. Without them the site is a demo-only build.
@@ -81,14 +82,30 @@ jobs:
           else
             echo "::notice::Men's Basketball Supabase variables not set - it builds demo-only."
           fi
+          # Sports hosted in the shared Hockey project: connect every folder listed in
+          # supabase/shared/connected-sports.txt (only after its tables exist) with the
+          # Hockey project's public values, unless it already has its own .env.production.
+          if [ -n "$HOCKEY_SUPABASE_URL" ] && [ -n "$HOCKEY_SUPABASE_ANON_KEY" ]; then
+            while read -r sport; do
+              [ -n "$sport" ] && [ -d "$sport" ] || continue
+              [ -f "$sport/.env.production" ] && continue
+              printf 'VITE_SUPABASE_URL=%s\nVITE_SUPABASE_ANON_KEY=%s\n' "$HOCKEY_SUPABASE_URL" "$HOCKEY_SUPABASE_ANON_KEY" > "$sport/.env.production"
+              echo "Connected $sport to the shared project"
+            done < <(grep -v '^#' supabase/shared/connected-sports.txt)
+          fi
 
       - name: Build portal and every sport
         run: npm run build
 
       - name: Verify build output
         run: |
-          for f in dist/index.html dist/assets dist/hockey/index.html dist/hockey/assets dist/volleyball/index.html dist/volleyball/assets dist/baseball/index.html dist/baseball/assets dist/mens-basketball/index.html dist/mens-basketball/assets; do
-            test -e "$f" || { echo "::error::missing $f"; exit 1; }
+          test -e dist/index.html && test -e dist/assets || { echo "::error::missing portal build"; exit 1; }
+          for dir in */; do
+            sport=${dir%/}
+            [ -f "$sport/package.json" ] && [ -f "$sport/index.html" ] || continue
+            for f in "dist/$sport/index.html" "dist/$sport/assets"; do
+              test -e "$f" || { echo "::error::missing $f"; exit 1; }
+            done
           done
           if grep -rIlE 'service_role|sb_secret_' dist; then echo "::error::secret-like string in build"; exit 1; fi
           touch dist/.nojekyll

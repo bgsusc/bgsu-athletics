@@ -39,3 +39,9 @@ test('schema keeps every Men’s Basketball table behind basketball-only RLS and
   assert.match(sql,new RegExp(`values \\('${BUCKETS['athlete-photos']}','${BUCKETS['athlete-photos']}', false\\)`));
   assert.doesNotMatch(sql.replace(/--[^\n]*/g,''),/service_role|to anon|approved_coach|trackman|create table if not exists public\.(athletes|test_sessions|kpi_history|audit_log|bb_)/i,'never touches Hockey or Baseball objects');
 });
+
+test('the database accepts exactly this sport’s position codes',()=>{
+  const m=sql.match(/pos text check \(pos in \(([^)]*)\)\)/);
+  assert.ok(m,'position check in schema.sql');
+  assert.deepEqual(m[1].split(',').map(s=>s.trim().replace(/'/g,'')),SPORT.positions);
+});
