@@ -23,7 +23,7 @@ async function loadAllAthletes(){
     context.api.ATHLETES = data.map((r,i)=>dbRowToAthlete(r,i)).filter(a=>!context.api.isFormerPlayer(a._canonicalName||a.name));
     context.api.dedupeATHLETES();
     context.api.ATHLETES = context.api.ATHLETES.map((a,i)=>({...a,id:i}));
-    context.api.refreshApproachJumpFreshness();
+    context.api.refreshVertJumpFreshness();
     Object.keys(context.api.CH).forEach(k=>context.api.kc(k));
     _cloudDataLoaded = true;
     // Re-render immediately so dashboard populates with real data
@@ -42,22 +42,22 @@ const DB_FIELDS = {
   _canonicalName:'canonical_name', name:'display_name', initials:'initials',
   pos:'pos', yr:'yr', age:'age', av:'av',
   _nameLocked:'name_locked', _posLocked:'pos_locked',
-  approachJump:'approach_jump', cmjHeight:'cmj_height', courtSprint:'court_sprint', laneAgility:'lane_agility',
+  vertJump:'vert_jump', cmjHeight:'cmj_height', fly10:'fly_10', sprint30:'sprint_30',
   peakPower:'peak_power', rsi:'rsi', asymmetry:'asymmetry', eccRFD:'ecc_rfd',
   concImpulse:'conc_impulse', eccImpulse:'ecc_impulse', contractionTime:'contraction_time',
   composite:'composite', tier:'tier',
   trend:'trend', _sources:'sources',
   photo_url:'photo_url',
-  mileRun:'mile_run',
-  frontSquatMax:'front_squat_max',
-  benchMax:'bench_max',
-  mileRunDate:'mile_run_date',
-  frontSquatMaxDate:'front_squat_max_date',
-  benchMaxDate:'bench_max_date',
-  courtSprintDate:'court_sprint_date',
-  approachJumpDate:'approach_jump_date',
+  broadJump:'broad_jump',
+  trapBarMax:'trap_bar_max',
+  pullUpMax:'pull_up_max',
+  broadJumpDate:'broad_jump_date',
+  trapBarMaxDate:'trap_bar_max_date',
+  pullUpMaxDate:'pull_up_max_date',
+  fly10Date:'fly_10_date',
+  vertJumpDate:'vert_jump_date',
   cmjHeightDate:'cmj_height_date',
-  laneAgilityDate:'lane_agility_date',
+  sprint30Date:'sprint_30_date',
   _archived:'archived',
 };
 

@@ -14,7 +14,7 @@ function initDash(){
   const roster=context.api.rosterAthletes();
   if(!roster.length){
     document.getElementById('kpi-n').textContent='—';
-    document.getElementById('kpi-tbody').innerHTML=`<tr><td colspan="11" style="text-align:center;padding:24px;color:var(--text3);font-family:var(--fm);">Loading from cloud...</td></tr>`;
+    document.getElementById('kpi-tbody').innerHTML=`<tr><td colspan="12" style="text-align:center;padding:24px;color:var(--text3);font-family:var(--fm);">Loading from cloud...</td></tr>`;
     return;
   }
   const avg=(k)=>{
@@ -22,17 +22,17 @@ function initDash(){
     return vals.length?vals.reduce((s,v)=>s+v,0)/vals.length:0;
   };
   document.getElementById('kpi-n').textContent=roster.length;
-  document.getElementById('kpi-appr').textContent=(()=>{const v=avg('_approachJumpFresh');return v?v.toFixed(1)+'"':'—';})();
+  document.getElementById('kpi-appr').textContent=(()=>{const v=avg('_vertJumpFresh');return v?v.toFixed(1)+'"':'—';})();
   document.getElementById('kpi-cmj').textContent=(()=>{const v=avg('cmjHeight');return v?v.toFixed(1)+'"':'—';})();
-  document.getElementById('kpi-vert').textContent=(()=>{const v=avg('courtSprint');return v?v.toFixed(2)+'s':'—';})();
+  document.getElementById('kpi-vert').textContent=(()=>{const v=avg('fly10');return v?v.toFixed(2)+'s':'—';})();
   document.getElementById('kpi-pp').textContent=(()=>{const v=avg('peakPower');return isNaN(v)||v===0?'—':Math.round(v);})();
   const el=roster.filter(a=>a.tier==='Elite').length;
   document.getElementById('kpi-elite').textContent=el;
   document.getElementById('kpi-elite-pct').textContent=Math.round(el/roster.length*100)+'% of roster';
-  const top=roster.filter(a=>a._approachJumpFresh!=null).sort((a,b)=>b._approachJumpFresh-a._approachJumpFresh)[0];
+  const top=roster.filter(a=>a._vertJumpFresh!=null).sort((a,b)=>b._vertJumpFresh-a._vertJumpFresh)[0];
   if(top){
     document.getElementById('kpi-top').textContent=top.name;
-    document.getElementById('kpi-top-pos').textContent=top.pos+' · '+top._approachJumpFresh.toFixed(1)+'" approach';
+    document.getElementById('kpi-top-pos').textContent=top.pos+' · '+top._vertJumpFresh.toFixed(1)+'" vertical';
   }
   renderKpiTable();renderTierDonut();renderTeamRadar();renderJumpCompareBar();renderTrendLine();
 }
@@ -50,10 +50,10 @@ function renderKpiTable(){
   const isComposite=kpiSortKey==='composite';
   const roster=context.api.rosterAthletes();
   if(!roster.length){
-    document.getElementById('kpi-tbody').innerHTML=`<tr><td colspan="11" style="text-align:center;padding:24px;color:var(--text3);font-family:var(--fm);">Loading athletes from cloud...</td></tr>`;
+    document.getElementById('kpi-tbody').innerHTML=`<tr><td colspan="12" style="text-align:center;padding:24px;color:var(--text3);font-family:var(--fm);">Loading athletes from cloud...</td></tr>`;
     return;
   }
-  const sortVal=(a,key)=>key==='approachJump'?a._approachJumpFresh:a[key];
+  const sortVal=(a,key)=>key==='vertJump'?a._vertJumpFresh:a[key];
   const sorted=roster
     .filter(a=>{
       if(isComposite) return true;
@@ -67,13 +67,14 @@ function renderKpiTable(){
       <td class="rn">${i<3?medals[i]:i+1}</td>
       <td><div style="display:flex;align-items:center;gap:7px;">${context.api.ava(a)}<span style="font-weight:500;">${a.name}</span><span style="font-size:9px;color:var(--text3);font-family:var(--fm);">${a.yr}</span></div></td>
       <td>${context.api.posPill(a.pos)}</td>
-      <td style="font-family:var(--fm);color:var(--orange);">${(a._approachJumpFresh!=null?a._approachJumpFresh.toFixed(1)+'"':'—')}</td>
+      <td style="font-family:var(--fm);${a.fly10&&a.fly10<1.10?'color:var(--green);':''}">${a.fly10!=null?a.fly10.toFixed(2)+'s':'—'}</td>
+      <td style="font-family:var(--fm);${a.sprint30&&a.sprint30<4.15?'color:var(--green);':''}">${a.sprint30!=null?a.sprint30.toFixed(2)+'s':'—'}</td>
       <td style="font-family:var(--fm);">${a.cmjHeight!=null?a.cmjHeight.toFixed(1)+'"':'—'}</td>
-      <td style="font-family:var(--fm);${a.courtSprint&&a.courtSprint<3.25?'color:var(--green);':''}">${a.courtSprint!=null?a.courtSprint.toFixed(2)+'s':'—'}</td>
+      <td style="font-family:var(--fm);color:var(--orange);">${(a._vertJumpFresh!=null?a._vertJumpFresh.toFixed(1)+'"':'—')}</td>
+      <td style="font-family:var(--fm);color:#2DD4BF;">${a.broadJump!=null?context.api.inToFtIn(a.broadJump):'—'}</td>
+      <td style="font-family:var(--fm);color:#22C55E;">${a.pullUpMax!=null?Math.round(a.pullUpMax):'—'}</td>
+      <td style="font-family:var(--fm);color:#34D399;">${a.trapBarMax!=null?Math.round(a.trapBarMax):'—'}</td>
       <td style="font-family:var(--fm);">${a.peakPower?Math.round(a.peakPower):'—'}</td>
-      <td style="font-family:var(--fm);${a.laneAgility&&a.laneAgility<11.0?'color:var(--green);':''}">${a.laneAgility!=null?a.laneAgility.toFixed(2)+'s':'—'}</td>
-      <td style="font-family:var(--fm);color:#2DD4BF;">${a.mileRun!=null?context.api.fmtMile(a.mileRun):'—'}</td>
-      <td style="font-family:var(--fm);color:#22C55E;">${a.benchMax!=null?Math.round(a.benchMax):'—'}</td>
       <td><span style="font-family:var(--fm);font-weight:600;color:var(--orange);">${a.composite}</span>${(a._compositeDrops||[]).length?`<span title="Rapid drop vs own Fall 2026: ${a._compositeDrops.map(d=>d.label+' −'+d.pct.toFixed(1)+'%').join(', ')}" style="margin-left:4px;font-size:10px;color:var(--red);cursor:help;">▼</span>`:''}</td>
       <td>${context.api.tierBadge(a.tier)}</td>
     </tr>`).join('');
@@ -116,14 +117,13 @@ function renderTeamRadar(){
 
 function renderJumpCompareBar(){
   context.api.kc('jump-compare-bar');
-  const sorted=context.api.rosterAthletes().sort((a,b)=>(b._approachJumpFresh??-1)-(a._approachJumpFresh??-1));
+  const sorted=context.api.rosterAthletes().sort((a,b)=>(b._vertJumpFresh??-1)-(a._vertJumpFresh??-1));
   context.api.CH['jump-compare-bar']=new Chart(document.getElementById('jump-compare-bar'),{
     type:'bar',
     data:{labels:sorted.map(a=>a.name.split(' ')[0]),
     datasets:[
-      {label:'Approach Jump',data:sorted.map(a=>a.approachJump),backgroundColor:'rgba(254,80,0,0.7)',borderRadius:3,borderSkipped:false},
-      {label:'Vertical Jump',data:sorted.map(a=>a.cmjHeight),backgroundColor:'rgba(252,211,77,0.6)',borderRadius:3,borderSkipped:false},
-      {label:'Standing Vertical',data:sorted.map(a=>a.cmjHeight),backgroundColor:'rgba(96,165,250,0.55)',borderRadius:3,borderSkipped:false},
+      {label:'Vertical Jump',data:sorted.map(a=>a.vertJump),backgroundColor:'rgba(254,80,0,0.7)',borderRadius:3,borderSkipped:false},
+      {label:'CMJ Height',data:sorted.map(a=>a.cmjHeight),backgroundColor:'rgba(96,165,250,0.55)',borderRadius:3,borderSkipped:false},
     ]},
     options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{mode:'index'}},scales:{
       x:{grid:{display:false},ticks:{color:'#3D2A1E',font:{size:9,family:'Share Tech Mono'},maxRotation:40,autoSkip:false}},
@@ -148,13 +148,13 @@ function renderTrendLine(){
     options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false}},scales:{
       x:{grid:{color:'rgba(254,80,0,0.03)'},ticks:{color:'#6A5646',font:{size:10,family:'Share Tech Mono'}}},
       y:{grid:{color:'rgba(254,80,0,0.03)'},ticks:{color:'#6A5646',font:{size:9}},min:40,max:100},
-      y1:{grid:{display:false},ticks:{color:'#FCD34D',font:{size:9}},position:'right',min:14,max:30}
+      y1:{grid:{display:false},ticks:{color:'#FCD34D',font:{size:9}},position:'right',min:8,max:28}
     }}
   });
 }
 
 // Team Dashboard KPI sort
-const KPI_SORT_KEYS = ['composite','approachJump','cmjHeight','courtSprint','peakPower','rsi','asymmetry','laneAgility','mileRun','benchMax'];
+const KPI_SORT_KEYS = ['composite','fly10','sprint30','cmjHeight','vertJump','broadJump','pullUpMax','trapBarMax','peakPower','rsi','asymmetry'];
 
 
 function populateKpiSort(){

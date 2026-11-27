@@ -46,9 +46,9 @@ function getM(key){return context.api.ALL_METRICS.find(m=>m.key===key);}
 // Return the best available date for a metric on an athlete
 // Checks: per-metric date field → session date → source log
 const METRIC_DATE_KEY = {
-  mileRun:'mileRunDate', courtSprint:'courtSprintDate',
-  approachJump:'approachJumpDate', cmjHeight:'cmjHeightDate',
-  laneAgility:'laneAgilityDate', frontSquatMax:'frontSquatMaxDate', benchMax:'benchMaxDate',
+  broadJump:'broadJumpDate', fly10:'fly10Date',
+  vertJump:'vertJumpDate', cmjHeight:'cmjHeightDate',
+  sprint30:'sprint30Date', trapBarMax:'trapBarMaxDate', pullUpMax:'pullUpMaxDate',
 };
 
 // Metrics sourced from test_sessions (force plate) — these use _latestSessionDate

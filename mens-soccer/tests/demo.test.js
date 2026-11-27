@@ -15,10 +15,12 @@ test('demo dataset is synthetic, varied, dated and deliberately incomplete',()=>
   assert.ok(new Set(t.test_sessions.map(s=>s.test_date)).size>=8,'multiple testing dates');
   const names=new Set(t.athletes.map(a=>a.canonical_name));
   assert.ok(t.test_sessions.every(s=>s.jump_height!=null),'force plate sessions only (no wearables)');
-  assert.ok(t.athletes.some(a=>a.mile_run!=null)&&t.athletes.every(a=>a.mile_run==null||(a.mile_run>=300&&a.mile_run<=520)),'mile run stored in seconds');
-  assert.equal(t.trackman_pitches,undefined,'no Trackman in basketball');
+  assert.ok(t.athletes.some(a=>a.broad_jump!=null)&&t.athletes.every(a=>a.broad_jump==null||(a.broad_jump>=80&&a.broad_jump<=130)),'broad jump stored in inches');
+  assert.ok(t.athletes.every(a=>a.cmj_height==null||(a.cmj_height>=10&&a.cmj_height<=26)),'CMJ height in inches');
+  assert.ok(t.athletes.every(a=>a.fly_10==null||(a.fly_10>=0.9&&a.fly_10<=1.5)),'10 fly in seconds');
+  assert.equal(t.trackman_pitches,undefined,'no Trackman in soccer');
   assert.ok(new Set(t.kpi_history.map(h=>h.test_date)).size>=3,'dated testing history');
-  assert.ok(t.athletes.some(a=>a.cmj_height==null)&&t.athletes.some(a=>a.peak_power==null)&&t.athletes.some(a=>a.bench_max==null),'incomplete records present');
+  assert.ok(t.athletes.some(a=>a.cmj_height==null)&&t.athletes.some(a=>a.peak_power==null)&&t.athletes.some(a=>a.pull_up_max==null),'incomplete records present');
   assert.ok(t.test_sessions.every(s=>names.has(s.athlete_name))&&t.kpi_history.every(h=>names.has(h.athlete_name)),'no foreign names');
   assert.deepEqual(buildDemoTables(new Date('2026-11-03T12:00:00Z')),t,'deterministic');
 });

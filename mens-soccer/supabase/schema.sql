@@ -11,20 +11,20 @@ create table if not exists public.msoc_athletes (
   pos text check (pos in ('GK','DEF','MID','FWD')), yr text, age integer, av text,
   name_locked boolean default false, pos_locked boolean default false,
   photo_url text, archived boolean default false,
-  approach_jump numeric, approach_jump_date date,
+  vert_jump numeric, vert_jump_date date,
   cmj_height numeric, cmj_height_date date,
-  court_sprint numeric, court_sprint_date date,
-  lane_agility numeric, lane_agility_date date,
-  mile_run numeric, mile_run_date date,
-  front_squat_max numeric, front_squat_max_date date,
-  bench_max numeric, bench_max_date date,
+  fly_10 numeric, fly_10_date date,
+  sprint_30 numeric, sprint_30_date date,
+  broad_jump numeric, broad_jump_date date,
+  trap_bar_max numeric, trap_bar_max_date date,
+  pull_up_max numeric, pull_up_max_date date,
   peak_power numeric, rsi numeric, asymmetry numeric, ecc_rfd numeric,
   conc_impulse numeric, ecc_impulse numeric, contraction_time numeric,
   composite numeric, tier text, trend jsonb, sources jsonb,
   updated_by text, updated_at timestamptz default now(), created_at timestamptz default now()
 );
 
--- ── VALD force plate (and approach-jump testing) sessions
+-- ── VALD force plate (and jump-and-reach vertical jump testing) sessions
 create table if not exists public.msoc_test_sessions (
   id bigint generated always as identity primary key,
   athlete_id bigint references public.msoc_athletes(id) on delete set null,

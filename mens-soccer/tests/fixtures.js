@@ -4,10 +4,10 @@ import {SPORT} from '../src/sport.config.js';
     id,name:`Synthetic Player${String.fromCharCode(65+id)}`,_canonicalName:`Synthetic Player${String.fromCharCode(65+id)}`,
     initials:`S${id+1}`,pos:SPORT.positions[id%SPORT.positions.length],yr:['Fr','So','Jr','Sr'][id%4],age:20,av:`a${id%6}`,
     _posLocked:true,_nameLocked:true,trend:[44,50,55,60,65,70],_sources:[],
-    approachJump:99+id,approachJumpDate:'2026-10-15',cmjHeight:25+id/2,courtSprint:7.2-id/50,
-    laneAgility:1.70-id/100,mileRun:1.12-id/100,homeToFirst:4.5-id/50,peakPower:2800+id*100,rsi:0.35+id/100,asymmetry:3+id/2,eccRFD:2500+id*100,
+    vertJump:24+id,vertJumpDate:'2026-10-15',cmjHeight:16+id/2,fly10:1.25-id/100,
+    sprint30:4.50-id/50,broadJump:95+id*2,peakPower:2800+id*100,rsi:0.35+id/100,asymmetry:3+id/2,eccRFD:2500+id*100,
     concImpulse:180+id,eccImpulse:160+id,contractionTime:720-id,takeoffVelocity:2.8+id/100,concImpulseAsym:4,eccBrakingAsym:5,
-    backSquatMax:345+id*5,frontSquatMax:275+id*5,trapBarMax:420+id*10,medBallVelo:38+id/2,benchMax:205+id*5,
+    trapBarMax:380+id*10,pullUpMax:205+id*5,
     composite:65,tier:'Advanced',
   }));
 }
@@ -21,9 +21,9 @@ export function syntheticSessions(athletes=syntheticAthletes()) {
   })));
 }
 export function syntheticHistory(athletes=syntheticAthletes()) {
-  return athletes.flatMap(a=>['approachJump','cmjHeight','laneAgility','frontSquatMax','trapBarMax'].flatMap(metric_key=>
+  return athletes.flatMap(a=>['vertJump','cmjHeight','sprint30','trapBarMax','pullUpMax'].flatMap(metric_key=>
     ['2025-09-10','2026-08-20','2026-09-10','2026-10-20'].map((test_date,i)=>({
-      athlete_name:a.name,metric_key,test_date,value:a[metric_key]*(metric_key==='laneAgility'?1.03-i/100:0.9+i/30),source:'synthetic.csv',
+      athlete_name:a.name,metric_key,test_date,value:a[metric_key]*(metric_key==='sprint30'?1.03-i/100:0.9+i/30),source:'synthetic.csv',
     }))));
 }
 

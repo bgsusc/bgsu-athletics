@@ -17,7 +17,7 @@ export const DEMO_WORD=SPORT.posFull;
 // Intentionally incomplete records (indexes into DEMO_ROSTER) for missing-data handling.
 const NO_FORCE_PLATE=new Set(SPORT.demoSparse.noForcePlate);  // no VALD sessions or force-plate fields
 const NO_STRENGTH=new Set(SPORT.demoSparse.noStrength);       // no lift tests
-const NO_SPEED=new Set(SPORT.demoSparse.noSpeed);             // no sprint, agility or mile
+const NO_SPEED=new Set(SPORT.demoSparse.noSpeed);             // no 10 fly or 30m sprint
 const NO_TESTING=new Set(SPORT.demoSparse.noTesting);         // nothing but a name and position
 // Names of the incomplete records, for the browser checks.
 export function sparseDemoNames(){
@@ -39,21 +39,20 @@ export function buildDemoTables(today=new Date()) {
     const latest=iso(today,4+i%5);
     const row={
       id:i+1,canonical_name:name,display_name:name,initials:`D${pos[0]}${n}`,pos,yr,age:18+['Fr','So','Jr','Sr'].indexOf(yr)+Math.floor(rnd()*2),av:`a${i%6}`,
-      photo_url:DEMO_AVATAR,name_locked:true,pos_locked:true,archived:false,sources:[{file:'demo-synthetic.csv',date:iso(today,5),keys:['approachJump','cmjHeight','courtSprint']}],
+      photo_url:DEMO_AVATAR,name_locked:true,pos_locked:true,archived:false,sources:[{file:'demo-synthetic.csv',date:iso(today,5),keys:['fly10','sprint30','cmjHeight','vertJump','broadJump']}],
       trend:Array.from({length:6},(_,k)=>Math.round(30+q*45+k*2+(rnd()-0.5)*6)),
     };
     const set=(col,val)=>{row[col]=val;row[col+'_date']=latest;};
     const none=NO_TESTING.has(i);
     const big=SPORT.demoPosShift?.[pos]||0;      // some positions test a little lower in the demo
-    if(!none){set('approach_jump',+lerp(28,41,cl(j()+big)).toFixed(1));set('cmj_height',+lerp(23,34,cl(j()+big)).toFixed(1));}
+    if(!none){set('vert_jump',+lerp(21,33,cl(j()+big)).toFixed(1));set('cmj_height',+lerp(13.5,22.5,cl(j()+big)).toFixed(1));set('broad_jump',Math.round(lerp(88,118,cl(j()+big))));}
     if(!none&&!NO_SPEED.has(i)){
-      set('court_sprint',+lerp(3.62,3.12,cl(j()+big)).toFixed(2));
-      set('lane_agility',+lerp(12.3,10.6,cl(j()+big)).toFixed(2));
-      set('mile_run',Math.round(lerp(465,330,cl(j()+big))));
+      set('fly_10',+lerp(1.32,1.03,cl(j()+big)).toFixed(2));
+      set('sprint_30',+lerp(4.70,3.98,cl(j()+big)).toFixed(2));
     }
     if(!none&&!NO_STRENGTH.has(i)){
-      set('front_squat_max',Math.round(lerp(205,325,cl(j()-big))/5)*5);
-      set('bench_max',Math.round(lerp(185,295,cl(j()-big))/5)*5);
+      set('trap_bar_max',Math.round(lerp(295,505,cl(j()-big))/5)*5);
+      set('pull_up_max',Math.round(lerp(185,295,cl(j()-big))/5)*5);
     }
     if(!NO_FORCE_PLATE.has(i)&&!none){
       row.peak_power=Math.round(lerp(3300,6200,cl(j()-big)));row.rsi=+lerp(0.36,0.70,cl(j())).toFixed(3);
@@ -63,8 +62,8 @@ export function buildDemoTables(today=new Date()) {
     athletes.push(row);
 
     // Dated testing history (4 testing blocks) trending up to the current value.
-    const tracked=[['approachJump','approach_jump',false],['cmjHeight','cmj_height',false],['courtSprint','court_sprint',true],
-      ['laneAgility','lane_agility',true],['mileRun','mile_run',true],['frontSquatMax','front_squat_max',false],['benchMax','bench_max',false]];
+    const tracked=[['vertJump','vert_jump',false],['cmjHeight','cmj_height',false],['fly10','fly_10',true],
+      ['sprint30','sprint_30',true],['broadJump','broad_jump',false],['trapBarMax','trap_bar_max',false],['pullUpMax','pull_up_max',false]];
     for(const [key,col,lowerBetter] of tracked){
       if(row[col]==null)continue;
       [150,100,50,0].forEach((ago,k)=>{

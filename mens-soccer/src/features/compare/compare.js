@@ -57,7 +57,7 @@ function renderCompare(){
       ${context.api.tierBadge(p.tier)}
       <div style="font-family:var(--fh);font-size:32px;font-weight:900;color:${pCols[i]};margin-top:8px;letter-spacing:-1px;">${p.composite}</div>
       <div style="font-size:8.5px;color:var(--text3);font-family:var(--fm);">composite</div>
-      <div style="margin-top:7px;font-size:10px;color:var(--text2);font-family:var(--fm);">${p._approachJumpFresh!=null?p._approachJumpFresh.toFixed(1)+'"':'—'} app · ${p.laneAgility!=null?p.laneAgility.toFixed(2)+'s':'—'} lane</div>
+      <div style="margin-top:7px;font-size:10px;color:var(--text2);font-family:var(--fm);">${p._vertJumpFresh!=null?p._vertJumpFresh.toFixed(1)+'"':'—'} vert · ${p.fly10!=null?p.fly10.toFixed(2)+'s':'—'} 10 fly</div>
     </div>`).join('');
 
   const displayMets=context.api.ALL_METRICS.filter(m=>m.key!=='composite'&&m.key!=='acwr');

@@ -36,18 +36,16 @@ const TEST_BLOCKS = ['Aug Pre','Sep Early','Oct Mid','Nov Late','Jan Pre','Mar E
 const VALD = {peakPower:[3200,6200],rsi:[0.35,0.70],asymmetry:[2,14],eccRFD:[2600,5200],concImpulse:[220,330],eccImpulse:[190,300],contractionTime:[580,760]};
 const NORMS = Object.fromEntries(POSITIONS.map(p=>[p,{...SPORT.norms[p],...VALD}]));
 
-// Mile run is stored in seconds and shown as m:ss.
-function fmtMile(v){const t=Math.round(v);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');}
 
 const ALL_METRICS = [
   // Performance testing
-  {key:'approachJump',  label:'Approach Jump',        unit:'in',  max:46,  hb:true,  fmt:v=>v.toFixed(1), color:'#FE5000', group:'jump'},
-  {key:'cmjHeight',     label:'Standing Vertical',    unit:'in',  max:40,  hb:true,  fmt:v=>v.toFixed(1), color:'#FCD34D', group:'jump'},
-  {key:'courtSprint',   label:'3/4 Court Sprint',     unit:'s',   max:4.2, hb:false, fmt:v=>v.toFixed(2), color:'#FB923C', group:'speed'},
-  {key:'laneAgility',   label:'Lane Agility',         unit:'s',   max:14,  hb:false, fmt:v=>v.toFixed(2), color:'#a78bfa', group:'speed'},
-  {key:'frontSquatMax', label:'Front Squat (1RM)',    unit:'lbs', max:450, hb:true,  fmt:v=>Math.round(v),color:'#34D399', group:'strength'},
-  {key:'benchMax',      label:'Bench Press (1RM)',    unit:'lbs', max:400, hb:true,  fmt:v=>Math.round(v),color:'#22C55E', group:'strength'},
-  {key:'mileRun',       label:'1 Mile Run',           unit:'',    max:600, hb:false, fmt:fmtMile,         color:'#2DD4BF', group:'conditioning'},
+  {key:'fly10',         label:'10 Fly',               unit:'s',   max:1.6, hb:false, fmt:v=>v.toFixed(2), color:'#FB923C', group:'speed'},
+  {key:'sprint30',      label:'30m Sprint',           unit:'s',   max:5.2, hb:false, fmt:v=>v.toFixed(2), color:'#a78bfa', group:'speed'},
+  {key:'cmjHeight',     label:'CMJ Height',           unit:'in',  max:30,  hb:true,  fmt:v=>v.toFixed(1), color:'#FCD34D', group:'jump'},
+  {key:'vertJump',      label:'Vertical Jump',        unit:'in',  max:36,  hb:true,  fmt:v=>v.toFixed(1), color:'#FE5000', group:'jump'},
+  {key:'broadJump',     label:'Broad Jump',           unit:'',    max:130, hb:true,  fmt:v=>context.api.inToFtIn(v), color:'#2DD4BF', group:'jump'},
+  {key:'pullUpMax',     label:'Pull-Up (Est. Max)',   unit:'lbs', max:350, hb:true,  fmt:v=>Math.round(v),color:'#22C55E', group:'strength'},
+  {key:'trapBarMax',    label:'Trap Bar DL (Est. Max)',unit:'lbs',max:600, hb:true,  fmt:v=>Math.round(v),color:'#34D399', group:'strength'},
   // VALD Force Plate
   {key:'peakPower',     label:'Peak Power',           unit:'W',   max:7000,hb:true,  fmt:v=>Math.round(v), color:'#60A5FA', group:'vald'},
   {key:'rsi',           label:'RSI-Modified',         unit:'',    max:0.8, hb:true,  fmt:v=>v.toFixed(3), color:'#4ADE80', group:'vald'},
@@ -76,26 +74,26 @@ function avCls(i){return ['a0','a1','a2','a3','a4','a5'][i%6];}
 const NAMES = [];
 
 // Sample data removed — all athletes load from Supabase
-const APPROACH_JUMP_FRESHNESS_MONTHS = 6;
+const VERT_JUMP_FRESHNESS_MONTHS = 6;
 
-// An athlete's approach jump only "counts" (for display, ranking, and the
+// An athlete's vertical jump only "counts" (for display, ranking, and the
 // composite score) if it was set within the last N months. If there's no
 // recorded date at all (older/manual entries, imported before date-tracking
 // existed), it's treated as current rather than hidden — per team decision,
 // since we can't actually tell how old it is.
-function isApproachJumpFresh(a){
-  // Approach Jump has no staleness window — always "fresh" if a value exists.
-  return a.approachJump!=null;
+function isVertJumpFresh(a){
+  // Vertical Jump has no staleness window — always "fresh" if a value exists.
+  return a.vertJump!=null;
 }
 
-// Precomputed per-athlete display value: the approach jump number to actually
-// show/rank/score with, or null if it's aged out. Call refreshApproachJumpFreshness()
+// Precomputed per-athlete display value: the vertical jump number to actually
+// show/rank/score with, or null if it's aged out. Call refreshVertJumpFreshness()
 // after any data change so this stays in sync — cheap, safe to call often.
-function refreshApproachJumpFreshness(){
+function refreshVertJumpFreshness(){
   for(const a of context.api.ATHLETES){
-    const fresh=isApproachJumpFresh(a);
-    a._approachJumpFresh = fresh ? a.approachJump : null;
-    a._approachJumpStale = a.approachJump!=null && !fresh; // has a value, but it's too old to show
+    const fresh=isVertJumpFresh(a);
+    a._vertJumpFresh = fresh ? a.vertJump : null;
+    a._vertJumpStale = a.vertJump!=null && !fresh; // has a value, but it's too old to show
   }
 }
 
@@ -134,9 +132,8 @@ const FALL_BASELINE_TO   = '2026-09-30';
 const DROP_RULES = {
   // [drop where credit starts shrinking, drop where the category is lost]
   default:  [0.05, 0.15],  // 5% worse -> starts; 15% worse -> zero credit
-  laneAgility:    [0.02, 0.06],  // times: 2% slower -> starts; 6% slower -> zero
-  courtSprint:  [0.02, 0.06],
-  mileRun:      [0.02, 0.06],
+  fly10:     [0.02, 0.06],  // times: 2% slower -> starts; 6% slower -> zero
+  sprint30:  [0.02, 0.06],
 };
 
 
@@ -221,7 +218,6 @@ return Object.defineProperties({}, {
   POSITIONS: {enumerable:true, configurable:true, get:()=>POSITIONS},
   CLASS_YEARS: {enumerable:true, configurable:true, get:()=>CLASS_YEARS},
   normPos: {enumerable:true, configurable:true, get:()=>normPos},
-  fmtMile: {enumerable:true, configurable:true, get:()=>fmtMile},
   POS_FULL: {enumerable:true, configurable:true, get:()=>POS_FULL},
   TIERS: {enumerable:true, configurable:true, get:()=>TIERS},
   TIER_CLASS_MAP: {enumerable:true, configurable:true, get:()=>TIER_CLASS_MAP},
@@ -233,9 +229,9 @@ return Object.defineProperties({}, {
   rndf: {enumerable:true, configurable:true, get:()=>rndf},
   avCls: {enumerable:true, configurable:true, get:()=>avCls},
   NAMES: {enumerable:true, configurable:true, get:()=>NAMES},
-  APPROACH_JUMP_FRESHNESS_MONTHS: {enumerable:true, configurable:true, get:()=>APPROACH_JUMP_FRESHNESS_MONTHS},
-  isApproachJumpFresh: {enumerable:true, configurable:true, get:()=>isApproachJumpFresh},
-  refreshApproachJumpFreshness: {enumerable:true, configurable:true, get:()=>refreshApproachJumpFreshness},
+  VERT_JUMP_FRESHNESS_MONTHS: {enumerable:true, configurable:true, get:()=>VERT_JUMP_FRESHNESS_MONTHS},
+  isVertJumpFresh: {enumerable:true, configurable:true, get:()=>isVertJumpFresh},
+  refreshVertJumpFreshness: {enumerable:true, configurable:true, get:()=>refreshVertJumpFreshness},
   COMPOSITE_NORMS: {enumerable:true, configurable:true, get:()=>COMPOSITE_NORMS},
   COMPOSITE_EXCLUDE: {enumerable:true, configurable:true, get:()=>COMPOSITE_EXCLUDE},
   getTeamNormRange: {enumerable:true, configurable:true, get:()=>getTeamNormRange},

@@ -3,7 +3,7 @@
     <div class="modal-header">
       <div>
         <div class="modal-title">Import Athlete Data</div>
-        <div style="font-size:10px;color:var(--text3);font-family:var(--fm);margin-top:3px;">VALD ForceDecks · Teambuildr · Approach Jump Testing · Custom CSV · Manual Entry</div>
+        <div style="font-size:10px;color:var(--text3);font-family:var(--fm);margin-top:3px;">VALD ForceDecks · Teambuildr · Vertical Jump Testing · Custom CSV · Manual Entry</div>
       </div>
       <button class="modal-close" data-onclick="closeImport()">&times;</button>
     </div>
@@ -21,7 +21,7 @@
           <div class="src-tab active" id="src-custom" data-onclick="setSrc('custom')">Custom / Standard</div>
           <div class="src-tab" id="src-vald" data-onclick="setSrc('vald')">VALD Hub (ForceDecks)</div>
           <div class="src-tab" id="src-teambuildr" data-onclick="setSrc('teambuildr')">Teambuildr Maxes</div>
-          <div class="src-tab" id="src-approachvert" data-onclick="setSrc('approachvert')">Approach Jump Testing</div>
+          <div class="src-tab" id="src-approachvert" data-onclick="setSrc('approachvert')">Vertical Jump Testing</div>
           <div class="src-tab" id="src-singletest" data-onclick="setSrc('singletest')">Single-Test Leaderboard (TB)</div>
           <div class="src-tab" id="src-longterm" data-onclick="setSrc('longterm')">Long-Term History (Wide)</div>
         </div>
@@ -29,13 +29,13 @@
       <div id="singletest-metric-picker" style="display:none;margin-bottom:14px;">
         <div class="form-lbl" style="margin-bottom:7px;">WHICH TEST IS THIS FILE?</div>
         <select id="singletest-metric-sel" data-onchange="runSingleTestParse()" style="width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:8px 12px;color:var(--text);font-family:var(--fm);font-size:12px;">
-          <option value="approachJump">Approach Jump (inches)</option>
-          <option value="cmjHeight">Standing Vertical (inches)</option>
-          <option value="courtSprint">3/4 Court Sprint (seconds)</option>
-          <option value="laneAgility">Lane Agility (seconds)</option>
-          <option value="mileRun">1 Mile Run (m:ss)</option>
-          <option value="frontSquatMax">Front Squat 1RM (lbs)</option>
-          <option value="benchMax">Bench Press 1RM (lbs)</option>
+          <option value="fly10">10 Fly (seconds)</option>
+          <option value="sprint30">30m Sprint (seconds)</option>
+          <option value="cmjHeight">CMJ Height (inches)</option>
+          <option value="vertJump">Vertical Jump (inches)</option>
+          <option value="broadJump">Broad Jump (inches or ft' in")</option>
+          <option value="pullUpMax">Pull-Up Est. Max (lbs)</option>
+          <option value="trapBarMax">Trap Bar Deadlift Est. Max (lbs)</option>
         </select>
         <div style="font-size:9px;color:var(--text3);font-family:var(--fm);margin-top:6px;">Auto-detected from the file/sheet title where possible — double-check before importing.</div>
       </div>
@@ -129,11 +129,11 @@
           <div class="src-tab active" id="psrc-custom" data-onclick="setPSrc('custom')">Custom / Standard</div>
           <div class="src-tab" id="psrc-vald" data-onclick="setPSrc('vald')">VALD Hub</div>
           <div class="src-tab" id="psrc-teambuildr" data-onclick="setPSrc('teambuildr')">Teambuildr</div>
-          <div class="src-tab" id="psrc-approachvert" data-onclick="setPSrc('approachvert')">Approach Jump</div>
+          <div class="src-tab" id="psrc-approachvert" data-onclick="setPSrc('approachvert')">Vertical Jump</div>
         </div>
       </div>
       <div style="font-size:10px;color:var(--text3);font-family:var(--fm);margin-bottom:7px;">Copy cells (including header row) from Excel or Google Sheets and paste below.</div>
-      <textarea id="paste-ta" style="width:100%;height:150px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:10px;color:var(--text);font-family:var(--fm);font-size:11px;resize:vertical;outline:none;" placeholder="Name&#9;Position&#9;Approach Jump&#9;Standing Vertical&#9;3/4 Court Sprint..."></textarea>
+      <textarea id="paste-ta" style="width:100%;height:150px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:10px;color:var(--text);font-family:var(--fm);font-size:11px;resize:vertical;outline:none;" placeholder="Name&#9;Position&#9;10 Fly&#9;30m Sprint&#9;CMJ Height&#9;Vertical Jump&#9;Broad Jump..."></textarea>
       <div id="paste-msgs" style="margin-top:8px;"></div>
       <div id="paste-prev" style="display:none;margin-top:10px;overflow-x:auto;"></div>
       <div style="display:flex;gap:9px;margin-top:12px;">
@@ -161,19 +161,19 @@
       </div>
       <div style="font-size:9px;color:var(--text3);font-family:var(--fm);letter-spacing:1.5px;margin-bottom:9px;padding-top:8px;border-top:1px solid var(--border);">JUMPS</div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:12px;">
-        <div><div class="form-lbl">Approach Jump (in)</div><input class="form-inp" id="m-appr" type="number" step="0.1" placeholder="35.5"></div>
-        <div><div class="form-lbl">Standing Vertical (in)</div><input class="form-inp" id="m-cmj" type="number" step="0.1" placeholder="29.0"></div>
+        <div><div class="form-lbl">Vertical Jump (in)</div><input class="form-inp" id="m-appr" type="number" step="0.1" placeholder="27.5"></div>
+        <div><div class="form-lbl">CMJ Height (in)</div><input class="form-inp" id="m-cmj" type="number" step="0.1" placeholder="18.0"></div>
       </div>
       <div style="font-size:9px;color:var(--text3);font-family:var(--fm);letter-spacing:1.5px;margin-bottom:9px;padding-top:8px;border-top:1px solid var(--border);">SPEED, AGILITY &amp; CONDITIONING</div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:12px;">
-        <div><div class="form-lbl">3/4 Court Sprint (sec)</div><input class="form-inp" id="m-vert" type="number" step="0.01" placeholder="3.25"></div>
-        <div><div class="form-lbl">Lane Agility (sec)</div><input class="form-inp" id="m-s10" type="number" step="0.01" placeholder="11.10"></div>
-        <div><div class="form-lbl">1 Mile Run (m:ss)</div><input class="form-inp" id="m-hc" type="text" inputmode="numeric" placeholder="6:15"></div>
+        <div><div class="form-lbl">10 Fly (sec)</div><input class="form-inp" id="m-vert" type="number" step="0.01" placeholder="1.15"></div>
+        <div><div class="form-lbl">30m Sprint (sec)</div><input class="form-inp" id="m-s10" type="number" step="0.01" placeholder="4.25"></div>
+        <div><div class="form-lbl">Broad Jump (in or ft' in")</div><input class="form-inp" id="m-hc" type="text" placeholder="8' 6&quot;"></div>
       </div>
       <div style="font-size:9px;color:var(--text3);font-family:var(--fm);letter-spacing:1.5px;margin-bottom:9px;padding-top:8px;border-top:1px solid var(--border);">STRENGTH</div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:12px;">
-        <div><div class="form-lbl">Front Squat 1RM (lbs)</div><input class="form-inp" id="m-fs" type="number" step="1" placeholder="285"></div>
-        <div><div class="form-lbl">Bench Press 1RM (lbs)</div><input class="form-inp" id="m-bench" type="number" step="1" placeholder="245"></div>
+        <div><div class="form-lbl">Trap Bar DL Est. Max (lbs)</div><input class="form-inp" id="m-fs" type="number" step="1" placeholder="405"></div>
+        <div><div class="form-lbl">Pull-Up Est. Max (lbs)</div><input class="form-inp" id="m-bench" type="number" step="1" placeholder="235"></div>
       </div>
       <div style="font-size:9px;color:var(--text3);font-family:var(--fm);letter-spacing:1.5px;margin-bottom:9px;padding-top:8px;border-top:1px solid var(--border);">VALD FORCE PLATE</div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:12px;">

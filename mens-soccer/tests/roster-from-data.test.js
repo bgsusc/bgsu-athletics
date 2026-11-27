@@ -14,7 +14,7 @@ test('athletes found only in imported data are added to the roster with no posit
     {athlete_name:'  synthetic   newplayer ',test_date:'2026-11-11',jump_height:19.5,peak_power:5100},
     {athlete_name:'Synthetic Other',test_date:'2026-11-10',jump_height:17,peak_power:4500},
   ];
-  api.KPI_HISTORY=[{athlete_name:'Synthetic Testonly',metric_key:'courtSprint',test_date:'2026-11-10',value:3.3}];
+  api.KPI_HISTORY=[{athlete_name:'Synthetic Testonly',metric_key:'fly10',test_date:'2026-11-10',value:3.3}];
   assert.deepEqual(api.missingRosterNames().sort(),['Synthetic Newplayer','Synthetic Other','Synthetic Testonly']);
   assert.equal(api.addAthletesFromData(),3);
   const added=api.ATHLETES.filter(a=>a.name!=='Synthetic Existing');

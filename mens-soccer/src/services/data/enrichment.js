@@ -11,7 +11,7 @@ const requestAnimationFrame=context.requestAnimationFrame;
 // Metrics with full dated history logged via kpi_history (Force Plate/VALD
 // metrics are NOT included here — those stay on the existing "always latest
 // real session" system via enrichAthletesFromSessions above).
-const BEST_RECENT_METRIC_KEYS=['approachJump','cmjHeight','courtSprint','laneAgility','mileRun','frontSquatMax','benchMax'];
+const BEST_RECENT_METRIC_KEYS=['vertJump','cmjHeight','fly10','sprint30','broadJump','trapBarMax','pullUpMax'];
 
 
 const BEST_RECENT_WINDOW_DAYS=270;

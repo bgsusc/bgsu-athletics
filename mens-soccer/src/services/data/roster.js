@@ -56,7 +56,7 @@ function dedupeATHLETES(){
       const dup=a;
 
       // For each numeric metric, keep the better value
-      const metricKeys=['approachJump','cmjHeight','courtSprint','laneAgility','peakPower','rsi','asymmetry','eccRFD','concImpulse','eccImpulse','contractionTime','mileRun','frontSquatMax','benchMax'];
+      const metricKeys=['vertJump','cmjHeight','fly10','sprint30','peakPower','rsi','asymmetry','eccRFD','concImpulse','eccImpulse','contractionTime','broadJump','trapBarMax','pullUpMax'];
       for(const k of metricKeys){
         const m=context.api.getM(k);
         if(!m) continue;
@@ -160,7 +160,7 @@ function athleteOptions(includePlaceholder=''){
 function refreshAll(){
   dedupeATHLETES();
   ATHLETES=ATHLETES.map((a,i)=>({...a,id:i}));
-  context.api.refreshApproachJumpFreshness();
+  context.api.refreshVertJumpFreshness();
   Object.keys(context.api.CH).forEach(k=>context.api.kc(k));
   if(context.api.sb && context.api.currentUser && context.api._cloudDataLoaded) context.api.queueSaveAll();
 }

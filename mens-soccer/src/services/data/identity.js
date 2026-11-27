@@ -32,13 +32,13 @@ function mergeAthleteRecords(existing, incoming, presentKeys, fname){
   const actuallyAppliedKeys=[];
   for(const key of presentKeys){
     if(incoming[key]===undefined||incoming[key]===null) continue;
-    if(key==='approachJump'){
-      // Approach jump leaderboards/rankings should reflect an athlete's
+    if(key==='vertJump'){
+      // Vertical jump leaderboards/rankings should reflect an athlete's
       // all-time PR, not whichever test happened to be imported most
       // recently — a lower or average test result should never erase a
       // real best. Only take the incoming value if it's actually higher.
-      if(merged.approachJump!=null && incoming.approachJump<=merged.approachJump) continue;
-      merged.approachJumpDate=incoming.approachJumpDate||merged.approachJumpDate||null;
+      if(merged.vertJump!=null && incoming.vertJump<=merged.vertJump) continue;
+      merged.vertJumpDate=incoming.vertJumpDate||merged.vertJumpDate||null;
     }
     merged[key]=incoming[key];
     actuallyAppliedKeys.push(key);
