@@ -110,3 +110,18 @@ Scoring, norms and valid-data output unchanged. Regression: `tests/browser-check
 ## Invalid dates and import wording
 - `isValidTestDate` (`services/scoring/outliers.js`) defines a usable `test_date`. `loadAllSessions` (`services/data/sessions.js`) skips other rows with a warning + toast; `_isOutlierUncached` skips only the rolling-window check for a malformed reference date. Covered by `tests/regression-invalid-dates.test.js`.
 - The import dialog footer (`#imp-save-note`) keeps its production wording; `openImport` replaces it with an explicit "temporary, synthetic" message only in Demo Mode.
+
+## Kinexon workload (2026-11-27)
+Hockey switched from Firstbeat to Kinexon. The Workload page now leads with Kinexon
+(hockey load, load/min, exertions, skating/gliding time, 7-day load, 28-day weekly
+average and ACWR = 7-day ÷ 28-day weekly average, shown once a player has 21+ days of
+Kinexon history). Firstbeat history stays in a collapsible section below; its code is
+unchanged (note: `getKinexonSessions()` is historically named but returns FIRSTBEAT rows).
+- Import: Import Data → "Kinexon (Hockey Load)" tab, Kinexon's player-summary CSV/XLSX
+  (Name; Number; Accumulated Hockey Load; Hockey Load / min; Hockey Exertions; Time Skating;
+  Time Gliding). The export has no date: the coach picks date, type and Replace/Add.
+- Storage: `kinexon_*` columns of `test_sessions` (`supabase/001_kinexon_columns.sql`),
+  on the player's one row per day (unique athlete_id + test_date).
+- Tests: `tests/kinexon.test.js` (synthetic players only; part of the CI subset).
+- The workload page differs from originals/hockey.html by design, so the local
+  reference browser comparison for workload no longer matches the original.

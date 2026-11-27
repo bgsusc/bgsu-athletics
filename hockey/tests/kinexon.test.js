@@ -1,0 +1,120 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {services} from './support.js';
+import {buildDemoTables} from '../src/services/demo/demo-data.js';
+
+// Same layout as a real Kinexon player-summary export (semicolon-delimited, quoted
+// headers, hh:mm:ss times, trailing team-average row), with SYNTHETIC players only.
+const CSV=[
+  'Name;Number;"Accumulated Hockey Load";"Hockey Load / min";"Hockey Exertions";"Time Skating";"Time Gliding"',
+  '"Synthetic  Skater A";10;200.42;0.51;6;00:09:46;00:55:56',
+  '"Synthetic Skater B";23;253.69;0.64;12;00:12:11;00:53:32',
+  '"Synthetic Goalie C";1;197.77;0.5;0;00:12:55;00:52:47',
+  '"Ø All players";-;217.29;0.55;6;00:11:37;00:54:05',
+  '',
+].join('\r\n');
+
+test('kinexon export: semicolon CSV parses to one entry per player; the team-average row is skipped',()=>{
+  const {api}=services();
+  const rows=api.splitDelimited(CSV);
+  assert.ok(api.isKinexonHockeyHeader(rows[0]));
+  const {entries,skipped,error}=api.parseKinexonHockey(rows);
+  assert.equal(error,null);
+  assert.equal(skipped,1,'"Ø All players" skipped');
+  assert.equal(entries.length,3);
+  assert.deepEqual(entries[0],{name:'Synthetic Skater A',number:'10',date:null,kinexon_load:200.42,kinexon_load_per_min:0.51,
+    kinexon_exertions:6,kinexon_skating_min:9.77,kinexon_gliding_min:55.93});
+  assert.equal(entries[2].kinexon_exertions,0,'zero exertions stays 0, not blank');
+});
+
+test('kinexon export: decimal commas, mm:ss times and an optional date column are accepted',()=>{
+  const {api}=services();
+  const rows=api.splitDelimited('Name;Date;Accumulated Hockey Load;Hockey Load / min;Time Skating\n"Synthetic Skater A";26.11.2026;155,04;0,61;08:45');
+  const {entries}=api.parseKinexonHockey(rows);
+  assert.equal(entries[0].kinexon_load,155.04);
+  assert.equal(entries[0].kinexon_load_per_min,0.61);
+  assert.equal(entries[0].kinexon_skating_min,8.75);
+  assert.equal(entries[0].date,'2026-11-26');
+  assert.equal(entries[0].kinexon_exertions,null,'missing column -> blank');
+});
+
+test('kinexon export: unrecognised files are refused with a message',()=>{
+  const {api}=services();
+  assert.match(api.parseKinexonHockey([['Name','TRIMP'],['Synthetic Skater A','90']]).error,/not recognised/);
+  assert.match(api.parseKinexonHockey([['Name','Accumulated Hockey Load']]).error,/empty/);
+});
+
+test('kinexon: session date comes from a yymmdd or yyyy-mm-dd file name when there is one',()=>{
+  const {api}=services();
+  assert.equal(api.kxDateFromFileName('261126_Ice_Hockey_Overview_Training.csv'),'2026-11-26');
+  assert.equal(api.kxDateFromFileName('kinexon 2026-11-03 practice.csv'),'2026-11-03');
+  assert.equal(api.kxDateFromFileName('export-b9c7159ffbf011f15aae8cda1da64bad.csv'),null,'hash names carry no date');
+  assert.equal(api.kxDateFromFileName('261399_bad.csv'),null,'impossible month');
+});
+
+test('kinexon: preview matches players to the roster and lists the ones not on it',()=>{
+  const {api}=services();
+  api.ATHLETES=[{id:1,name:'Synthetic Skater A',_canonicalName:'Synthetic Skater A',pos:'F'},{id:2,name:'Synthetic Skater B',_canonicalName:'Synthetic Skater B',pos:'D'}];
+  api.processKinexonHockeyRows(api.splitDelimited(CSV),'261126_practice.csv');
+  assert.deepEqual(api.parsedData.map(e=>e.canonicalName),['Synthetic Skater A','Synthetic Skater B']);
+  assert.equal(api.parsedData[0].kinexon_load,200.42);
+});
+
+test('kinexon: two sessions on one day add up; load/min stays a rate',()=>{
+  const {api}=services();
+  const a={kinexon_load:100,kinexon_load_per_min:0.5,kinexon_exertions:4,kinexon_skating_min:10,kinexon_gliding_min:30,kinexon_session_type:'Practice'};
+  const b={kinexon_load:60,kinexon_load_per_min:0.6,kinexon_exertions:2,kinexon_skating_min:5,kinexon_gliding_min:20,kinexon_session_type:'Game'};
+  const m=api.addKinexonSessions(a,b);
+  assert.equal(m.kinexon_load,160);assert.equal(m.kinexon_exertions,6);assert.equal(m.kinexon_skating_min,15);assert.equal(m.kinexon_gliding_min,50);
+  assert.equal(m.kinexon_load_per_min,0.53,'160 ÷ (200 + 100) implied minutes');
+  assert.equal(m.kinexon_session_type,'Practice + Game');
+});
+
+test('kinexon: 7-day load, 28-day weekly average and ACWR follow the stated definitions',()=>{
+  const {api}=services();
+  const day=(n)=>new Date(Date.UTC(2026,10,28-n)).toISOString().slice(0,10);   // n days before 2026-11-28
+  // 100 load every day for 28 days, newest first.
+  const days=Array.from({length:28},(_,n)=>({test_date:day(n),kinexon_load:100}));
+  const w=api.kinexonLoadWindow(days,day(0));
+  assert.equal(w.acute,700);assert.equal(w.chronic,700);assert.equal(w.acwr,1);assert.equal(w.sessions7,7);
+  // Double the last 7 days: acute 1400, chronic (1400 + 2100) / 4 = 875.
+  const hot=days.map((d,n)=>n<7?{...d,kinexon_load:200}:d);
+  const h=api.kinexonLoadWindow(hot,day(0));
+  assert.equal(h.acute,1400);assert.equal(h.chronic,875);assert.equal(h.acwr,1.6);
+  assert.equal(api.acwrZone(h.acwr).label,'High');
+  assert.equal(api.acwrZone(1).label,'Target');assert.equal(api.acwrZone(0.7).label,'Low');assert.equal(api.acwrZone(1.4).label,'Caution');
+  // Under 21 days of history: loads shown, ACWR withheld.
+  const short=days.slice(0,10);
+  const s=api.kinexonLoadWindow(short,day(0));
+  assert.equal(s.acute,700);assert.equal(s.acwr,null);assert.equal(s.baseline,false);
+  // Sessions after the end date never count.
+  assert.equal(api.kinexonLoadWindow(days,day(3)).acute,700);
+  assert.equal(api.kinexonLoadWindow([],day(0)).acute,null);
+});
+
+test('kinexon: Kinexon days come from kinexon_* columns only; Firstbeat history is kept separate',()=>{
+  const {api}=services();
+  api.SESSIONS=[
+    {athlete_name:'Synthetic Skater A',test_date:'2026-11-26',kinexon_load:100,kinexon_load_per_min:0.5,kinexon_exertions:2},
+    {athlete_name:'Synthetic Skater A',test_date:'2026-11-26',kinexon_load:50,kinexon_load_per_min:0.5,kinexon_exertions:1},
+    {athlete_name:'Synthetic Skater A',test_date:'2026-09-01',trimp_total:90,avg_hr:150},
+    {athlete_name:'Synthetic Skater A',test_date:'2026-11-20',jump_height:15,peak_power:3000},
+  ];
+  const kx=api.getKinexonHockeyDays()[api.normName('Synthetic Skater A')];
+  assert.equal(kx.length,1,'same-day rows combined into one day');
+  assert.equal(kx[0].kinexon_load,150);assert.equal(kx[0].kinexon_exertions,3);
+  const fb=api.getKinexonSessions()[api.normName('Synthetic Skater A')];
+  assert.deepEqual(fb.map(s=>s.test_date),['2026-09-01'],'Firstbeat view ignores Kinexon and force-plate rows');
+});
+
+test('kinexon: demo data has recent Kinexon sessions for every tested player, with Firstbeat as older history',()=>{
+  const today=new Date('2026-11-27T12:00:00Z');
+  const t=buildDemoTables(today);
+  const kx=t.test_sessions.filter(s=>s.kinexon_load!=null);
+  const fb=t.test_sessions.filter(s=>s.trimp_total!=null);
+  assert.ok(kx.length>200);
+  assert.ok(kx.every(s=>s.kinexon_load>0&&s.kinexon_load<600&&s.kinexon_load_per_min>0&&s.kinexon_load_per_min<2));
+  const newestFb=fb.map(s=>s.test_date).sort().at(-1), oldestKx=kx.map(s=>s.test_date).sort()[0];
+  assert.ok(newestFb<oldestKx,'Firstbeat history ends before Kinexon starts');
+  assert.ok(new Set(kx.map(s=>s.kinexon_session_type)).has('Game'));
+});
