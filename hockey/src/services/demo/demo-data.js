@@ -85,14 +85,37 @@ export function buildDemoTables(today=new Date()) {
           contraction_time:Math.round(row.contraction_time/drift),asymmetry:row.asymmetry,conc_impulse_asym:+lerp(3,9,rnd()).toFixed(1),ecc_braking_asym:+lerp(3,10,rnd()).toFixed(1)});
       }
     }
-    // Firstbeat / workload sessions (every 3 days, last 5 weeks).
+    // Kinexon hockey-load sessions: 5-6 on-ice days a week for the last 6 weeks
+    // (games on Fridays/Saturdays, rest on Sundays), with a heavier final week so
+    // some players show a high ACWR. Values sit in the ranges Kinexon reports.
+    if(!NO_TESTING.has(i)){
+      for(let d=0;d<42;d++){
+        const date=iso(today,d), dow=new Date(date+'T12:00:00Z').getUTCDay();
+        if(dow===0||(dow===3&&d>7)) continue;                 // Sundays off; Wednesdays off except this week
+        if(i%7===3&&d%9===4) continue;                        // an occasional missed day
+        const game=dow===5||dow===6;
+        const g=pos==='G';
+        const heavy=d<7?1.3+(i%4)*0.14:1;                    // last week ramps up
+        const load=(game?(g?150:215):(g?120:175))*heavy*(0.8+rnd()*0.4)*(0.85+q0*0.3);
+        const glide=(game?44:52)*(0.85+rnd()*0.3);
+        sessions.push({id:sid++,athlete_id:i+1,athlete_name:name,test_date:date,   // one row per player per day, as in the live table
+          kinexon_session_type:game?'Game':'Practice',
+          kinexon_load:+load.toFixed(2),
+          kinexon_load_per_min:+(load/(game?300:260)).toFixed(2),
+          kinexon_exertions:g?Math.floor(rnd()*2):Math.round((game?9:6)*heavy*(0.5+rnd())),
+          kinexon_skating_min:+((g?5:10)*heavy*(0.8+rnd()*0.4)*(game?1.25:1)).toFixed(2),
+          kinexon_gliding_min:+glide.toFixed(2)});
+      }
+    }
+    // Firstbeat sessions: the HR history from before the switch to Kinexon
+    // (every 3 days, 6 to 11 weeks ago).
     if(!NO_TESTING.has(i)){
       for(let k=0;k<12;k++){
         const kind=['Practice','Practice','Lift','Match','Training'][(k+i)%5];
         const dur=kind==='Match'?(pos==='G'?60:52):kind==='Lift'?55:70;
         const rate=(pos==='G'?0.9:1.7)*(kind==='Lift'?0.7:kind==='Match'?1.3:1)*(0.85+rnd()*0.3);
         const trimp=Math.round(dur*rate);
-        sessions.push({id:sid++,athlete_name:name,test_date:iso(today,1+k*3+i%3),session_type:kind,
+        sessions.push({id:sid++,athlete_name:name,test_date:iso(today,43+k*3+i%3),session_type:kind,
           trimp_total:trimp,trimp_per_min:+rate.toFixed(2),avg_hr:Math.round(128+rate*14+rnd()*6),max_hr:Math.round(172+rnd()*18),
           session_duration_min:dur,effic_score:+lerp(0.8,1.5,rnd()).toFixed(2)});
       }

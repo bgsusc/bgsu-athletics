@@ -50,6 +50,11 @@ Expected columns: Name, Group (=Sport), Jump Height (cm or in — auto-converted
 Peak Power (W) or Peak Relative Power (W/kg) — both supported, RSI Modified, Limb Symmetry Index (%), 
 Eccentric Braking RFD (N/s), Propulsive Impulse (N·s), Braking Impulse (N·s), 
 Time to Takeoff (ms). Additional athlete info (Position, Year) can be added.`,
+  kxhockey:`Kinexon Export — player summary for ONE session (semicolon-delimited CSV or .xlsx).
+Columns: Name, Number, Accumulated Hockey Load, Hockey Load / min, Hockey Exertions,
+Time Skating, Time Gliding (hh:mm:ss). The "Ø All players" average row is skipped.
+The export has no date column: pick the session date and type in the preview before saving.
+Players are matched to the roster; anyone not on the roster is listed and skipped.`,
   kinexon:`Firstbeat Sports Export — tab-delimited session file, one row per athlete/session.
 Export: Firstbeat Sports → Export training data as CSV (tab-delimited).
 Expected columns: Athlete name, Start date (dd.mm.yyyy), Measurement type, Title,
@@ -194,7 +199,7 @@ function commitSmartMatch(){
   // directly to test_sessions and are matched to the roster by name automatically —
   // there's no separate "smart match" step for these, so route straight to the
   // same save path as the other commit buttons rather than doing nothing.
-  if(processRows._isSessionImport||processRows._isKinexonImport||processRows._isApproachVertImport){
+  if(processRows._isSessionImport||processRows._isKinexonImport||processRows._isKinexonHockeyImport||processRows._isApproachVertImport){
     commitCSV(false);
     return;
   }
@@ -323,7 +328,7 @@ function switchITab(t){
 
 // Reference: originals/hockey.html:3994
 function setSrc(s){
-  importSrc=s;['custom','vald','kinexon','teambuildr','approachvert','singletest','longterm'].forEach(x=>document.getElementById('src-'+x).classList.toggle('active',x===s));
+  importSrc=s;['custom','vald','kxhockey','kinexon','teambuildr','approachvert','singletest','longterm'].forEach(x=>document.getElementById('src-'+x).classList.toggle('active',x===s));
   // The long-term wide format determines each row's test from its own
   // "Exercise" column — no single-file metric picker needed, unlike
   // Single-Test Leaderboard which is one fixed test for the whole file.
@@ -392,6 +397,9 @@ function readFile(f){
           processSingleTestRows(rows, sheetName, f.name);
         } else if(importSrc==='longterm'){
           processLongTermRows(rows, sheetName, f.name);
+        } else if(isKinexonHockeyHeader(rows[0])||importSrc==='kxhockey'){
+          if(importSrc!=='kxhockey') setSrc('kxhockey');
+          processKinexonHockeyRows(rows, f.name);
         } else {
           if(importSrc!=='kinexon') setSrc('kinexon');
           processKinexonRows(rows);
@@ -420,6 +428,14 @@ function readFile(f){
     if(importSrc==='longterm'){
       const rows=parseCSVToRows(txt);
       processLongTermRows(rows, '', f.name);
+      return;
+    }
+
+    // Kinexon player-summary export ("Accumulated Hockey Load" header): its own handler.
+    if(importSrc==='kxhockey'||/hockey load/i.test(firstLine)){
+      if(importSrc!=='kxhockey') setSrc('kxhockey');
+      readFile._lastName=f.name;
+      processKinexonHockeyRows(splitDelimited(txt), f.name);
       return;
     }
 
@@ -1307,10 +1323,185 @@ function processKinexonRows(rows){
   setDZState('ready');
 }
 
+// ── Kinexon player-summary export (Hockey Load) ─────────────────
+// One file = one session, one row per player:
+//   Name;Number;"Accumulated Hockey Load";"Hockey Load / min";"Hockey Exertions";"Time Skating";"Time Gliding"
+// plus a trailing "Ø All players" team-average row (skipped). The export carries no date,
+// so the coach picks the session date (pre-filled from a yymmdd / yyyy-mm-dd file name when
+// present) and type in the preview. Saved to test_sessions (kinexon_* columns) on the
+// athlete's row for that day; force-plate and Firstbeat columns on that row are untouched.
+
+// Split CSV text on ';' (Kinexon), tab or ',' (whichever the header row uses), honouring quotes.
+function splitDelimited(txt){
+  const lines=String(txt||'').replace(/^﻿/,'').replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n').filter(l=>l.trim());
+  if(!lines.length) return [];
+  const h=lines[0];
+  const delim=h.includes(';')?';':h.includes('\t')?'\t':',';
+  return lines.map(line=>{
+    const row=[];let cur='',inQ=false;
+    for(let i=0;i<line.length;i++){
+      const c=line[i];
+      if(c==='"'){if(inQ&&line[i+1]==='"'){cur+='"';i++;}else inQ=!inQ;}
+      else if(c===delim&&!inQ){row.push(cur.trim());cur='';}
+      else cur+=c;
+    }
+    row.push(cur.trim());
+    return row;
+  });
+}
+
+
+function isKinexonHockeyHeader(row){
+  return Array.isArray(row)&&row.some(h=>/hockey load/i.test(String(h||'')));
+}
+
+// "00:11:45" / "11:45" -> minutes (11.75). Plain numbers are taken as minutes.
+function kxMinutes(raw){
+  const t=String(raw??'').trim(); if(!t||t==='-') return null;
+  const p=t.split(':').map(Number);
+  if(p.some(isNaN)) return null;
+  if(p.length===3) return parseFloat((p[0]*60+p[1]+p[2]/60).toFixed(2));
+  if(p.length===2) return parseFloat((p[0]+p[1]/60).toFixed(2));
+  return p[0];
+}
+
+// Numbers may use a decimal comma in some Kinexon locales ("155,04").
+function kxNum(raw){
+  let t=String(raw??'').trim(); if(!t||t==='-') return null;
+  if(t.includes(',')&&!t.includes('.')) t=t.replace(',','.');
+  const n=parseFloat(t.replace(/[^\d.\-]/g,''));
+  return isNaN(n)?null:n;
+}
+
+// "26.11.2026", "11/26/2026", "2026-11-26" -> ISO date (null if unreadable).
+function kxDate(raw){
+  const s=String(raw??'').trim(); if(!s) return null;
+  let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m=s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/); if(m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if(m) return `${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`;
+  return null;
+}
+
+// Session date from the file name: "261126_..." (yymmdd, as Kinexon names its reports)
+// or "2026-11-26". Returns null when the name carries no date.
+function kxDateFromFileName(name){
+  const s=String(name||'');
+  let m=s.match(/(20\d{2})-(\d{2})-(\d{2})/);
+  if(m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m=s.match(/(?:^|[^\d])(\d{2})(\d{2})(\d{2})(?=_|[^\d]|$)/);
+  if(m&&+m[2]>=1&&+m[2]<=12&&+m[3]>=1&&+m[3]<=31) return `20${m[1]}-${m[2]}-${m[3]}`;
+  return null;
+}
+
+// Parse the export into one entry per player (no roster matching, no DOM): used by the
+// preview below and directly by the tests.
+function parseKinexonHockey(rows){
+  if(!rows||rows.length<2) return {entries:[],skipped:0,error:'Kinexon file appears empty or too short.'};
+  const hl=rows[0].map(h=>String(h||'').trim().toLowerCase());
+  const col=test=>hl.findIndex(test);
+  const ci={
+    name:      col(h=>h==='name'||h==='player'||h==='player name'||h==='athlete'),
+    number:    col(h=>h==='number'||h==='no'||h==='no.'||h==='#'||h==='jersey'),
+    load:      col(h=>h.includes('hockey load')&&!h.includes('/')&&!h.includes('min')),
+    loadMin:   col(h=>h.includes('hockey load')&&(h.includes('/')||h.includes('min'))),
+    exertions: col(h=>h.includes('exertion')),
+    skating:   col(h=>h.includes('skating')),
+    gliding:   col(h=>h.includes('gliding')),
+    date:      col(h=>h==='date'||h==='session date'||h==='start date'),
+  };
+  if(ci.name<0||ci.load<0) return {entries:[],skipped:0,error:'Kinexon format not recognised: expected "Name" and "Accumulated Hockey Load" columns.'};
+  const entries=[];let skipped=0;
+  for(const r of rows.slice(1)){
+    const name=String(r[ci.name]??'').replace(/\s+/g,' ').trim();
+    if(!name) continue;
+    // Team summary rows: "Ø All players", "All players", "Average", "Total".
+    if(/^[øØ⌀]|all players|^average$|^total$|^team$/i.test(name)){skipped++;continue;}
+    const load=kxNum(r[ci.load]);
+    if(load==null){skipped++;continue;}
+    entries.push({
+      name,
+      number: ci.number>=0?(String(r[ci.number]??'').trim()||null):null,
+      date: ci.date>=0?kxDate(r[ci.date]):null,
+      kinexon_load: load,
+      kinexon_load_per_min: ci.loadMin>=0?kxNum(r[ci.loadMin]):null,
+      kinexon_exertions: ci.exertions>=0?kxNum(r[ci.exertions]):null,
+      kinexon_skating_min: ci.skating>=0?kxMinutes(r[ci.skating]):null,
+      kinexon_gliding_min: ci.gliding>=0?kxMinutes(r[ci.gliding]):null,
+    });
+  }
+  if(!entries.length) return {entries:[],skipped,error:'No player rows with an Accumulated Hockey Load were found.'};
+  return {entries,skipped,error:null};
+}
+
+// Combine an existing same-day Kinexon total with a new session (two sessions on one day).
+// Load, exertions and times add up; load/min is re-derived from each session's implied
+// duration (load ÷ load/min) so it stays a true rate.
+function addKinexonSessions(a,b){
+  const sum=k=>(a[k]==null&&b[k]==null)?null:parseFloat(((Number(a[k])||0)+(Number(b[k])||0)).toFixed(2));
+  const dur=x=>(x.kinexon_load!=null&&x.kinexon_load_per_min>0)?x.kinexon_load/x.kinexon_load_per_min:null;
+  const da=dur(a), db=dur(b);
+  const out={...b,
+    kinexon_load:sum('kinexon_load'), kinexon_exertions:sum('kinexon_exertions'),
+    kinexon_skating_min:sum('kinexon_skating_min'), kinexon_gliding_min:sum('kinexon_gliding_min'),
+  };
+  out.kinexon_load_per_min=(da!=null&&db!=null&&da+db>0)
+    ? parseFloat((out.kinexon_load/(da+db)).toFixed(2))
+    : (b.kinexon_load_per_min??a.kinexon_load_per_min??null);
+  out.kinexon_session_type=(a.kinexon_session_type&&b.kinexon_session_type&&a.kinexon_session_type!==b.kinexon_session_type)
+    ? `${a.kinexon_session_type} + ${b.kinexon_session_type}` : (b.kinexon_session_type||a.kinexon_session_type||null);
+  return out;
+}
+
+
+function processKinexonHockeyRows(rows, fileName){
+  const {entries,skipped,error}=parseKinexonHockey(rows);
+  if(error){setDZState('idle');showMsg('csv-msgs','err',error);return;}
+  const matched=[],unmatched=[];
+  for(const e of entries){
+    const m=context.api.findBestMatch(e.name);
+    if(m&&m.matchType!=='ambiguous-last-name'&&!context.api.isFormerPlayer(m.athlete._canonicalName||m.athlete.name)){
+      e.canonicalName=m.athlete._canonicalName||m.athlete.name; e.athleteId=m.athlete.id; matched.push(e);
+    } else unmatched.push(e);
+  }
+  parsedData=matched;
+  processRows._isKinexonHockeyImport=true;
+  processRows._kxData=matched;
+  processRows._kxUnmatched=unmatched;
+  const fileDate=entries.find(e=>e.date)?.date||kxDateFromFileName(fileName||readFile._lastName);
+  const defaultDate=fileDate||new Date().toISOString().slice(0,10);
+  const fname=fileName||readFile._lastName||'kinexon.csv';
+  document.getElementById('dz-file-name').textContent='✓ '+fname+' (Kinexon hockey load)';
+  document.getElementById('dz-athlete-count').textContent=
+    `${matched.length} players matched`+(unmatched.length?` · ${unmatched.length} not on roster (skipped)`:' · all matched to roster')+(skipped?` · ${skipped} summary row${skipped!==1?'s':''} skipped`:'');
+  const inp='background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:5px 8px;color:var(--text);font-family:var(--fm);font-size:11px;color-scheme:dark;';
+  const nameInfo=matched.filter(e=>e.name!==e.canonicalName).slice(0,4).map(e=>`${e.name} → ${e.canonicalName}`).join(', ');
+  // Session controls go in the always-visible message area (the mapping panel below is collapsed).
+  document.getElementById('col-map-tbl').innerHTML=
+    `<div class="ok">Kinexon player summary detected · ${matched.length} players</div>`+
+    (nameInfo?`<div class="ok">Name variants resolved: ${nameInfo}</div>`:'');
+  document.getElementById('csv-msgs').innerHTML=
+    `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:0 0 10px;padding:10px 12px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);font-size:10px;font-family:var(--fm);color:var(--tan);">`+
+      `<label>SESSION DATE <input type="date" id="kx-date" value="${defaultDate}" style="${inp}"></label>`+
+      `<label>TYPE <select id="kx-type" style="${inp}"><option>Practice</option><option>Game</option><option>Other</option></select></label>`+
+      `<label>IF A PLAYER ALREADY HAS KINEXON DATA THAT DAY <select id="kx-mode" style="${inp}"><option value="replace">Replace it (re-importing this session)</option><option value="add">Add to it (a second session that day)</option></select></label>`+
+    `</div>`+
+    (fileDate?'':`<div class="warn">This export has no date. Check the session date above before saving.</div>`)+
+    (unmatched.length?`<div class="warn">${unmatched.length} not on the roster and will be skipped (add them in Roster Setup, then re-import): ${unmatched.map(e=>e.name).join(', ')}</div>`:'');
+  const mmss=v=>{if(v==null)return '—';const t=Math.round(v*60);return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;};
+  document.getElementById('csv-data-prev').innerHTML=`
+    <table class="prev-tbl"><thead><tr><th>Player</th><th>Load</th><th>Load/min</th><th>Exertions</th><th>Skating</th><th>Gliding</th></tr></thead>
+    <tbody>${matched.slice(0,12).map(e=>`<tr><td>${e.canonicalName}</td><td style="color:var(--orange)">${e.kinexon_load.toFixed(1)}</td><td>${e.kinexon_load_per_min??'—'}</td><td>${e.kinexon_exertions??'—'}</td><td>${mmss(e.kinexon_skating_min)}</td><td>${mmss(e.kinexon_gliding_min)}</td></tr>`).join('')}</tbody></table>
+    ${matched.length>12?`<div style="font-size:9px;color:var(--text3);margin-top:6px;">... +${matched.length-12} more</div>`:''}`;
+  if(matched.length) setDZState('ready');
+  else {setDZState('idle');showMsg('csv-msgs','err','None of the players in this file are on the roster.');}
+}
+
+
 // ── Row Dispatcher ──────────────────────────────────────────────
 // Reference: originals/hockey.html:4951
 function processRows(rows, src, titleRowDate){
   if(src==='approachvert'){processApproachVertRows(rows, titleRowDate);return;}
+  if(src==='kxhockey'){processKinexonHockeyRows(rows, '');return;}
   if(src==='kinexon'){processKinexonRows(rows);return;}
   if(src==='teambuildr'){
     // Comparison report: first row already has real headers (Name, Exercise, Date, Max, Unit...)
@@ -1913,6 +2104,42 @@ async function commitCSV(replace){
     return;
   }
 
+  // Kinexon player-summary import (hockey load): one session, date/type picked in the preview.
+  if(processRows._isKinexonHockeyImport&&parsedData&&parsedData===processRows._kxData){
+    if(kinexonCommitLock){context.api.toast('Import already in progress — please wait.');return;}
+    const date=document.getElementById('kx-date')?.value;
+    if(!context.api.isValidTestDate(date)){showMsg('csv-msgs','err','Pick a valid session date before saving.');return;}
+    const type=document.getElementById('kx-type')?.value||'Practice';
+    const mode=document.getElementById('kx-mode')?.value||'replace';
+    if(!context.api.sb||!context.api.currentUser){context.api.toast('⚠ Sign in to save sessions');return;}
+    kinexonCommitLock=true;
+    const KX=['kinexon_load','kinexon_load_per_min','kinexon_exertions','kinexon_skating_min','kinexon_gliding_min'];
+    let rows=parsedData.map(e=>({athlete_name:e.canonicalName,test_date:date,kinexon_session_type:type,...Object.fromEntries(KX.map(k=>[k,e[k]??null]))}));
+    if(mode==='add'){
+      // A second session that day: add this file to what is already saved for each player.
+      const {data,error}=await context.api.sb.from('test_sessions').select('athlete_name,kinexon_session_type,'+KX.join(','))
+        .eq('test_date',date).not('kinexon_load','is',null);
+      if(error){kinexonCommitLock=false;showMsg('csv-msgs','err','Could not read the Kinexon data already saved for that day: '+(error.message||error));return;}
+      rows=rows.map(r=>{
+        const prev=(data||[]).find(d=>context.api.normName(d.athlete_name)===context.api.normName(r.athlete_name));
+        return prev?{...addKinexonSessions(prev,r),athlete_name:r.athlete_name,test_date:date}:r;
+      });
+    }
+    context.api.setSyncStatus('syncing','SAVING SESSIONS');
+    let result;
+    try{ result=await context.api.saveTestSessions(rows); }
+    finally{ kinexonCommitLock=false; }
+    const saved=result?.saved||0, saveErr=result?.firstError||null;
+    parsedData=null;processRows._isKinexonHockeyImport=false;processRows._kxData=null;processRows._kxUnmatched=null;
+    context.api.setSyncStatus('online','SYNCED');
+    closeImport();
+    if(saved===0&&saveErr) context.api.toast(`⚠ 0 of ${rows.length} saved — error: ${saveErr}`,12000);
+    else context.api.toast(`✓ Kinexon ${type.toLowerCase()} saved for ${saved} of ${rows.length} players (${context.api.fmtDate(date)||date})`+(saved<rows.length&&saveErr?` (error on rest: ${saveErr})`:''),7000);
+    context.navigate('workload');
+    return;
+  }
+
+
   // Kinexon per-athlete import
   if(processRows._isKinexonImport){
     if(kinexonCommitLock){
@@ -2210,6 +2437,7 @@ function commitPaste(replace){
   if(!parsedData||!parsedData.length){
     showMsg('paste-msgs','err','No data parsed — click Preview first.');return;
   }
+  if(processRows._isKinexonHockeyImport){showMsg('paste-msgs','err','Kinexon exports are imported from the CSV Upload tab.');return;}
   const fname='paste-'+(new Date().toISOString().slice(0,10))+'.csv';
   const presentKeys=processRows._presentKeys||new Set();
   if(replace){
@@ -2249,6 +2477,7 @@ function parsePaste(){
 // Reference: originals/hockey.html:5856
 function resetCSVUI(){
   parsedData=null;
+  processRows._isKinexonHockeyImport=false;processRows._kxData=null;
   readFile._lastName=null;
   setDZState('idle');
   document.getElementById('csv-input').value='';
@@ -2373,6 +2602,13 @@ return Object.defineProperties({}, {
   processLongTermRows: {enumerable:true, configurable:true, get:()=>processLongTermRows},
   processApproachVertRows: {enumerable:true, configurable:true, get:()=>processApproachVertRows},
   processKinexonRows: {enumerable:true, configurable:true, get:()=>processKinexonRows},
+  processKinexonHockeyRows: {enumerable:true, configurable:true, get:()=>processKinexonHockeyRows},
+  parseKinexonHockey: {enumerable:true, configurable:true, get:()=>parseKinexonHockey},
+  splitDelimited: {enumerable:true, configurable:true, get:()=>splitDelimited},
+  isKinexonHockeyHeader: {enumerable:true, configurable:true, get:()=>isKinexonHockeyHeader},
+  kxMinutes: {enumerable:true, configurable:true, get:()=>kxMinutes},
+  kxDateFromFileName: {enumerable:true, configurable:true, get:()=>kxDateFromFileName},
+  addKinexonSessions: {enumerable:true, configurable:true, get:()=>addKinexonSessions},
   processRows: {enumerable:true, configurable:true, get:()=>processRows},
   TB_EX_MAP: {enumerable:true, configurable:true, get:()=>TB_EX_MAP},
   TB_LOWER_IS_BETTER: {enumerable:true, configurable:true, get:()=>TB_LOWER_IS_BETTER},

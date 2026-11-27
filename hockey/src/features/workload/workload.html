@@ -1,7 +1,62 @@
 <div class="content page active" id="page-workload">
     <div class="stripe"></div>
-    <div style="font-family:var(--fh);font-size:17px;font-weight:800;text-transform:uppercase;letter-spacing:1px;margin-bottom:14px;">Workload Monitoring — Firstbeat HR</div>
+    <div style="font-family:var(--fh);font-size:17px;font-weight:800;text-transform:uppercase;letter-spacing:1px;margin-bottom:14px;">Workload Monitoring — Kinexon</div>
 
+    <!-- KINEXON KPI STRIP -->
+    <div id="kx-kpis" style="display:grid;grid-template-columns:repeat(6,minmax(130px,1fr));gap:10px;margin-bottom:16px;overflow-x:auto;"></div>
+
+    <!-- KINEXON SESSION BOARD -->
+    <div class="card" style="margin-bottom:14px;">
+      <div class="card-header" style="flex-wrap:wrap;gap:10px;">
+        <div class="ctitle"><div class="cdot"></div>Kinexon Sessions — Hockey Load</div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <select id="kx-date-sel" data-onchange="renderKX()" style="background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:5px 10px;color:var(--text);font-family:var(--fm);font-size:11px;">
+            <option value="">Loading sessions...</option>
+          </select>
+          <select id="kx-sort" data-onchange="renderKXBoard()" style="background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:5px 10px;color:var(--text);font-family:var(--fm);font-size:11px;">
+            <option value="kinexon_load">Sort: Hockey Load</option>
+            <option value="kinexon_load_per_min">Sort: Load / min</option>
+            <option value="kinexon_exertions">Sort: Exertions</option>
+            <option value="kinexon_skating_min">Sort: Time Skating</option>
+            <option value="acute">Sort: 7-Day Load</option>
+            <option value="acwr">Sort: ACWR</option>
+          </select>
+        </div>
+      </div>
+      <div id="kx-pos" style="display:grid;grid-template-columns:repeat(3,minmax(150px,1fr));gap:8px;margin:4px 0 12px;"></div>
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:11px;font-family:var(--fm);">
+          <thead><tr style="background:var(--orange);color:#fff;">
+            <th style="padding:7px 10px;text-align:left;font-family:var(--fh);font-size:10px;">#</th><th style="padding:7px 10px;text-align:left;font-family:var(--fh);font-size:10px;">Athlete</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Pos</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Type</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Hockey Load</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Load/min</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Exertions</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Skating</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Gliding</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">7-Day Load</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">28-Day Wkly Avg</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">ACWR</th>
+          </tr></thead>
+          <tbody id="kx-tbody"></tbody>
+        </table>
+      </div>
+      <div style="font-size:9px;color:var(--text3);font-family:var(--fm);margin-top:8px;line-height:1.6;">
+        7-Day Load = total hockey load over the 7 days ending on the selected date · 28-Day Wkly Avg = 28-day total ÷ 4 ·
+        ACWR = 7-Day Load ÷ 28-Day Wkly Avg, shown once a player has 21+ days of Kinexon history ·
+        <span style="color:#60A5FA;">&lt;0.8 low</span> · <span style="color:#4ADE80;">0.8–1.3 target</span> · <span style="color:#FCD34D;">1.3–1.5 caution</span> · <span style="color:#F87171;">&gt;1.5 high</span>
+      </div>
+    </div>
+
+    <!-- KINEXON 28-DAY TREND -->
+    <div class="card" style="margin-bottom:14px;">
+      <div class="card-header" style="flex-wrap:wrap;gap:10px;">
+        <div class="ctitle"><div class="cdot"></div>28-Day Load &amp; ACWR</div>
+        <label style="font-size:10px;color:var(--tan);font-family:var(--fm);letter-spacing:0.5px;display:flex;align-items:center;gap:6px;">
+          ATHLETE
+          <select id="kx-athlete-sel" data-onchange="renderKXTrend()" style="background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:5px 10px;color:var(--text);font-family:var(--fm);font-size:11px;">
+            <option value="">Team average</option>
+          </select>
+        </label>
+      </div>
+      <div style="font-size:10px;color:var(--text3);font-family:var(--fm);letter-spacing:0.5px;margin-bottom:6px;" id="kx-trend-label">DAILY HOCKEY LOAD (BARS) · ACWR (LINE)</div>
+      <div class="cw" style="height:220px;"><canvas id="kx-trend-chart" role="img" aria-label="Daily hockey load and ACWR over 28 days">Daily hockey load bars with the acute:chronic workload ratio as a line.</canvas></div>
+    </div>
+
+    <!-- FIRSTBEAT HISTORY (before the switch to Kinexon) -->
+    <details id="wl-firstbeat" style="margin-top:6px;">
+      <summary style="cursor:pointer;font-family:var(--fh);font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:var(--tan);margin-bottom:12px;">Firstbeat HR history (before Kinexon)</summary>
     <!-- TEAM KPI STRIP -->
     <div id="wl-kpis" style="display:grid;grid-template-columns:repeat(4,minmax(140px,1fr));gap:10px;margin-bottom:16px;overflow-x:auto;"></div>
 
@@ -101,4 +156,5 @@
         <div id="wl-drill-table" style="margin-top:10px;"></div>
       </div>
     </div>
+      </details>
   </div>

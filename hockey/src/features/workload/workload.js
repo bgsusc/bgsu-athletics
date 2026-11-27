@@ -29,6 +29,7 @@ function initWL(){
   return Promise.all([context.api.loadAllSessions(), context.api.loadAllSessionDrills()]).then(()=>{
     if(signal?.aborted)return;
     console.log('WL: SESSIONS loaded, count=', context.api.SESSIONS.length, 'firstbeat=', Object.keys(context.api.getKinexonSessions()).length, 'drills=', context.api.SESSION_DRILLS.length);
+    renderKX();
     renderWLKpis(); renderWLBoard(); renderWLHistory();
   });
 }
@@ -587,7 +588,158 @@ function renderWLCalendar(days14, getSessionsForDay, focusAthlete, endDate){
   }).join('');
 }
 
+/* ─── KINEXON (hockey load) ───
+   Session board, team KPIs, position averages and a 28-day load/ACWR trend built
+   from the kinexon_* columns (see services/data/workload.js). The Firstbeat
+   functions above keep rendering the Firstbeat history section unchanged. */
+const kxMmss=v=>{if(v==null||isNaN(v))return null;const t=Math.round(v*60);return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;};
+const kxAvg=vals=>{const v=vals.filter(x=>x!=null&&!isNaN(x));return v.length?v.reduce((s,x)=>s+x,0)/v.length:null;};
+
+// Each roster athlete with their Kinexon day for `date` (null if none) and the
+// rolling 7/28-day window ending on that date.
+function kxRows(date){
+  const all=context.api.getKinexonHockeyDays();
+  return context.api.rosterAthletes().map(a=>{
+    const days=context.api.kinexonDaysForAthlete(a,all);
+    const day=date?days.find(d=>d.test_date===date)||null:null;
+    return {a,days,day,win:context.api.kinexonLoadWindow(days,date)};
+  });
+}
+
+function kxDates(){
+  const all=context.api.getKinexonHockeyDays();
+  return [...new Set(Object.values(all).flat().map(d=>d.test_date))].sort().reverse();
+}
+
+function renderKX(){
+  const dates=kxDates();
+  const sel=document.getElementById('kx-date-sel');
+  if(sel){
+    const cur=sel.value;
+    sel.innerHTML=dates.length?dates.map(d=>`<option value="${d}">${context.api.fmtDate(d)||d}</option>`).join(''):'<option value="">No Kinexon sessions yet</option>';
+    if(cur&&dates.includes(cur)) sel.value=cur;
+  }
+  const athSel=document.getElementById('kx-athlete-sel');
+  if(athSel){
+    const cur=athSel.value;
+    const all=context.api.getKinexonHockeyDays();
+    const withData=context.api.rosterAthletes().filter(a=>context.api.kinexonDaysForAthlete(a,all).length);
+    athSel.innerHTML='<option value="">Team average</option>'+withData.map(a=>`<option value="${a.id}">${a._canonicalName||a.name} (${a.pos})</option>`).join('');
+    if(cur&&withData.some(a=>String(a.id)===cur)) athSel.value=cur;
+  }
+  renderKXKpis(); renderKXBoard(); renderKXTrend();
+}
+
+function kxSelectedDate(){return document.getElementById('kx-date-sel')?.value||kxDates()[0]||null;}
+
+function renderKXKpis(){
+  const date=kxSelectedDate();
+  const el=document.getElementById('kx-kpis');
+  const rows=kxRows(date).filter(r=>r.day);
+  if(!rows.length){
+    el.innerHTML=`<div style="grid-column:1/-1;text-align:center;padding:20px;color:var(--text3);font-family:var(--fm);font-size:11px;">No Kinexon data yet. Import a Kinexon player-summary export (Import Data → Kinexon) to populate this page.</div>`;
+    return;
+  }
+  const high=rows.filter(r=>r.win.acwr!=null&&r.win.acwr>1.5).length;
+  const kpis=[
+    {label:'Players Tracked',value:rows.length,fmt:v=>v,unit:'of '+context.api.rosterAthletes().length,color:'#CDA077'},
+    {label:'Avg Hockey Load',value:kxAvg(rows.map(r=>r.day.kinexon_load)),fmt:v=>v.toFixed(1),unit:'accumulated',color:'#FE5000'},
+    {label:'Avg Load / min',value:kxAvg(rows.map(r=>r.day.kinexon_load_per_min)),fmt:v=>v.toFixed(2),unit:'intensity',color:'#FCD34D'},
+    {label:'Avg Exertions',value:kxAvg(rows.map(r=>r.day.kinexon_exertions)),fmt:v=>v.toFixed(1),unit:'high-intensity efforts',color:'#F472B6'},
+    {label:'Avg Time Skating',value:kxAvg(rows.map(r=>r.day.kinexon_skating_min)),fmt:v=>kxMmss(v),unit:'min:sec',color:'#60A5FA'},
+    {label:'ACWR Above 1.5',value:high,fmt:v=>v,unit:'players',color:high?'#F87171':'#4ADE80'},
+  ];
+  el.innerHTML=kpis.map(k=>`<div class="kpi-card"><div class="kpi-lbl">${k.label}</div><div class="kpi-val" style="color:${k.color};">${k.value!=null?k.fmt(k.value):'—'}</div><div class="kpi-sub">${k.unit}</div></div>`).join('');
+}
+
+function renderKXBoard(){
+  const date=kxSelectedDate();
+  const key=document.getElementById('kx-sort')?.value||'kinexon_load';
+  const val=r=>key==='acute'?r.win.acute:key==='acwr'?r.win.acwr:r.day[key];
+  const rows=kxRows(date).filter(r=>r.day).sort((x,y)=>(val(y)??-1)-(val(x)??-1));
+  const body=document.getElementById('kx-tbody');
+  const posEl=document.getElementById('kx-pos');
+  if(!rows.length){
+    body.innerHTML=`<tr><td colspan="12" style="text-align:center;padding:24px;color:var(--text3);font-family:var(--fm);">No Kinexon session data. Import a Kinexon export.</td></tr>`;
+    if(posEl) posEl.innerHTML='';
+    return;
+  }
+  // Position group averages for the selected session (G / D / F).
+  if(posEl){
+    posEl.innerHTML=context.api.POSITIONS.map(p=>{
+      const g=rows.filter(r=>r.a.pos===p);
+      const load=kxAvg(g.map(r=>r.day.kinexon_load)), ex=kxAvg(g.map(r=>r.day.kinexon_exertions)), sk=kxAvg(g.map(r=>r.day.kinexon_skating_min));
+      return `<div style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:8px 10px;">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">${context.api.posPill(p)}<span style="font-size:10px;color:var(--text3);font-family:var(--fm);">${context.api.POS_FULL?.[p]||p} · ${g.length}</span></div>
+        <div style="font-size:11px;font-family:var(--fm);color:var(--text2);">Load <b style="color:var(--orange);">${load!=null?load.toFixed(1):'—'}</b> · Exertions <b>${ex!=null?ex.toFixed(1):'—'}</b> · Skating <b>${kxMmss(sk)??'—'}</b></div>
+      </div>`;
+    }).join('');
+  }
+  const medals=['🥇','🥈','🥉'];
+  const td=(v,color='var(--text2)')=>`<td style="text-align:center;padding:5px 8px;font-family:var(--fm);font-size:11px;color:${v==null?'var(--text3)':color};">${v??'—'}</td>`;
+  body.innerHTML=rows.map(({a,day,win},i)=>{
+    const z=context.api.acwrZone(win.acwr);
+    const acwrCell=win.acwr!=null?`${win.acwr.toFixed(2)} <span style="font-size:9px;">${z.label}</span>`:(win.acute!=null?'<span title="Needs 21+ days of Kinexon history" style="font-size:9px;">building</span>':null);
+    return `<tr class="r${i+1}" data-onclick="kxFocusRow(${a.id})" style="cursor:pointer;" title="Click to see this player's 28-day trend">
+      <td class="rn" style="padding:5px 8px;">${i<3?medals[i]:i+1}</td>
+      <td style="padding:5px 8px;"><div style="display:flex;align-items:center;gap:7px;">${context.api.ava(a)}<div style="font-weight:500;">${a._canonicalName||a.name}</div></div></td>
+      <td style="padding:5px 8px;">${context.api.posPill(a.pos)}</td>
+      ${td(day.kinexon_session_type||null,'var(--text3)')}
+      ${td(day.kinexon_load!=null?day.kinexon_load.toFixed(1):null,'var(--orange)')}
+      ${td(day.kinexon_load_per_min!=null?Number(day.kinexon_load_per_min).toFixed(2):null)}
+      ${td(day.kinexon_exertions!=null?Math.round(day.kinexon_exertions):null,'#F472B6')}
+      ${td(kxMmss(day.kinexon_skating_min),'#60A5FA')}
+      ${td(kxMmss(day.kinexon_gliding_min),'var(--text3)')}
+      ${td(win.acute!=null?Math.round(win.acute):null)}
+      ${td(win.chronic!=null?Math.round(win.chronic):null,'var(--text3)')}
+      ${td(acwrCell,z.color)}
+    </tr>`;
+  }).join('');
+}
+
+function kxFocusRow(id){
+  const sel=document.getElementById('kx-athlete-sel');
+  if(sel){sel.value=String(id);renderKXTrend();}
+}
+
+// 28 days ending on the selected session: daily load bars (one player, or the team
+// average of players who skated that day) and the ACWR line for the same days.
+function renderKXTrend(){
+  context.api.kc('kx-trend-chart');
+  const canvas=document.getElementById('kx-trend-chart');
+  const end=kxSelectedDate();
+  if(!end||!canvas) return;
+  const all=context.api.getKinexonHockeyDays();
+  const athId=document.getElementById('kx-athlete-sel')?.value;
+  const athlete=athId?context.api.rosterAthletes().find(a=>String(a.id)===athId):null;
+  const players=athlete?[athlete]:context.api.rosterAthletes();
+  const shift=(iso,n)=>{const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+  const days=Array.from({length:28},(_,i)=>shift(end,i-27));
+  const perPlayer=players.map(a=>context.api.kinexonDaysForAthlete(a,all)).filter(d=>d.length);
+  const load=days.map(d=>kxAvg(perPlayer.map(ds=>ds.find(x=>x.test_date===d)?.kinexon_load??null)));
+  const acwr=days.map(d=>{const v=kxAvg(perPlayer.map(ds=>context.api.kinexonLoadWindow(ds,d).acwr));return v!=null?parseFloat(v.toFixed(2)):null;});
+  const label=document.getElementById('kx-trend-label');
+  if(label) label.textContent=`${athlete?(athlete._canonicalName||athlete.name).toUpperCase():'TEAM AVERAGE'} · DAILY HOCKEY LOAD (BARS) · ACWR (LINE) · 28 DAYS TO ${(context.api.fmtDate(end)||end).toUpperCase()}`;
+  context.api.CH['kx-trend-chart']=new Chart(canvas,{
+    data:{labels:days.map(d=>d.slice(5).replace('-','/')),datasets:[
+      {type:'bar',label:'Hockey Load',data:load.map(v=>v!=null?parseFloat(v.toFixed(1)):null),backgroundColor:'rgba(254,80,0,0.65)',borderRadius:3,yAxisID:'y'},
+      {type:'line',label:'ACWR',data:acwr,borderColor:'#FCD34D',backgroundColor:'transparent',pointRadius:2,borderWidth:2,tension:0.3,spanGaps:true,yAxisID:'y1'},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false}},scales:{
+      x:{grid:{display:false},ticks:{color:'#6A5646',font:{size:9,family:'Share Tech Mono'},maxRotation:0,autoSkip:true,maxTicksLimit:14}},
+      y:{beginAtZero:true,grid:{color:'rgba(254,80,0,0.04)'},ticks:{color:'#6A5646',font:{size:9}},title:{display:true,text:'Hockey Load',color:'#6A5646',font:{size:9}}},
+      y1:{position:'right',min:0,suggestedMax:2,grid:{display:false},ticks:{color:'#FCD34D',font:{size:9}},title:{display:true,text:'ACWR',color:'#FCD34D',font:{size:9}}},
+    }}
+  });
+}
+
 return Object.defineProperties({}, {
+  renderKX: {enumerable:true, configurable:true, get:()=>renderKX},
+  renderKXKpis: {enumerable:true, configurable:true, get:()=>renderKXKpis},
+  renderKXBoard: {enumerable:true, configurable:true, get:()=>renderKXBoard},
+  renderKXTrend: {enumerable:true, configurable:true, get:()=>renderKXTrend},
+  kxFocusRow: {enumerable:true, configurable:true, get:()=>kxFocusRow},
+  kxRows: {enumerable:true, configurable:true, get:()=>kxRows},
   WL_SORT_KEYS: {enumerable:true, configurable:true, get:()=>WL_SORT_KEYS},
   populateWLSort: {enumerable:true, configurable:true, get:()=>populateWLSort},
   wlFocusAthlete: {enumerable:true, configurable:true, get:()=>wlFocusAthlete, set:value=>{wlFocusAthlete=value;}},
