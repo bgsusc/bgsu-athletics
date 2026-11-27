@@ -67,7 +67,7 @@ function renderProfile(){
         </div>
       </div>
       <div class="prof-kpis">
-        ${[['Approach', a._approachJumpFresh!=null?a._approachJumpFresh.toFixed(1)+'"':'—','#FE5000'],['Stand Vert',a.cmjHeight!=null?a.cmjHeight.toFixed(1)+'"':'—','#FCD34D'],['3/4 Court',a.courtSprint!=null?a.courtSprint.toFixed(2)+'s':'—','#FB923C'],['Lane',a.laneAgility!=null?a.laneAgility.toFixed(2)+'s':'—','#a78bfa'],['Pk Pwr',a.peakPower?Math.round(a.peakPower)+' W':'—','#60A5FA'],['RSI',a.rsi!=null?a.rsi.toFixed(3):'—','#4ADE80'],['Asymm',a.concImpulseAsym!=null?a.concImpulseAsym.toFixed(1)+'%':'—',a.concImpulseAsym&&Math.abs(a.concImpulseAsym)>10?'var(--red)':'var(--text2)'],['Mile',a.mileRun!=null?context.api.fmtMile(a.mileRun):'—','#2DD4BF']].map(([l,v,c])=>`<div class="pkpi"><div class="pkv" style="color:${c}">${v}</div><div class="pkl">${l}</div></div>`).join('')}
+        ${[['10 Fly',a.fly10!=null?a.fly10.toFixed(2)+'s':'—','#FB923C'],['30m',a.sprint30!=null?a.sprint30.toFixed(2)+'s':'—','#a78bfa'],['CMJ',a.cmjHeight!=null?a.cmjHeight.toFixed(1)+'"':'—','#FCD34D'],['Vert', a._vertJumpFresh!=null?a._vertJumpFresh.toFixed(1)+'"':'—','#FE5000'],['Broad',a.broadJump!=null?context.api.inToFtIn(a.broadJump):'—','#2DD4BF'],['Pull-Up',a.pullUpMax!=null?Math.round(a.pullUpMax)+' lb':'—','#22C55E'],['Trap Bar',a.trapBarMax!=null?Math.round(a.trapBarMax)+' lb':'—','#34D399'],['Pk Pwr',a.peakPower?Math.round(a.peakPower)+' W':'—','#60A5FA']].map(([l,v,c])=>`<div class="pkpi"><div class="pkv" style="color:${c}">${v}</div><div class="pkl">${l}</div></div>`).join('')}
       </div>
     </div>`;
 
@@ -86,10 +86,10 @@ function renderProfile(){
   context.api.kc('p-jump-bar');
   const posAthletes=context.api.rosterAthletes().filter(x=>x.pos===a.pos);
   context.api.CH['p-jump-bar']=new Chart(document.getElementById('p-jump-bar'),{
-    type:'bar',data:{labels:['Approach Jump','Standing Vertical','3/4 Court Sprint'],
+    type:'bar',data:{labels:['Vertical Jump','CMJ Height'],
     datasets:[
-      {label:a.name,data:[a._approachJumpFresh,a.cmjHeight,a.courtSprint],backgroundColor:'rgba(254,80,0,0.7)',borderRadius:4},
-      {label:'Pos Avg',data:['approachJump','cmjHeight','courtSprint'].map(k=>{const have=posAthletes.filter(x=>x[k]!=null);return have.length?parseFloat((have.reduce((s,x)=>s+x[k],0)/have.length).toFixed(1)):null;}),backgroundColor:'rgba(255,255,255,0.1)',borderRadius:4},
+      {label:a.name,data:[a._vertJumpFresh,a.cmjHeight],backgroundColor:'rgba(254,80,0,0.7)',borderRadius:4},
+      {label:'Pos Avg',data:['vertJump','cmjHeight'].map(k=>{const have=posAthletes.filter(x=>x[k]!=null);return have.length?parseFloat((have.reduce((s,x)=>s+x[k],0)/have.length).toFixed(1)):null;}),backgroundColor:'rgba(255,255,255,0.1)',borderRadius:4},
     ]},
     options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:'#BCA898',font:{size:10,family:'Share Tech Mono'}}},y:{grid:{color:'rgba(254,80,0,0.04)'},ticks:{color:'#6A5646',font:{size:9}},min:0}}}
   });

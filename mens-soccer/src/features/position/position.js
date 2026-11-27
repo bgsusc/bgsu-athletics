@@ -55,7 +55,7 @@ function renderPosBoard(){
   document.getElementById('pos-sections').innerHTML=context.api.TIERS.map(t=>{
     const members=grp.filter(a=>a.tier===t);
     return`<div class="tier-grp"><div class="tg-header"><span class="tier ${context.api.TIER_CLASS_MAP[t]}">${t}</span><span style="font-size:9px;color:var(--text3);font-family:var(--fm);">${members.length} athlete${members.length!==1?'s':''}</span>${members.length?`<span style="font-size:9px;color:var(--text3);font-family:var(--fm);margin-left:auto;">avg ${Math.round(members.reduce((s,a)=>s+a.composite,0)/members.length)} pts</span>`:''}</div>
-    ${members.map((a,i)=>`<div class="p-row" data-onclick="openAth(${a.id})"><span style="font-family:var(--fm);font-size:10px;color:var(--text3);width:16px;">${i+1}</span>${context.api.ava(a)}<div style="flex:1;"><div style="font-size:12px;font-weight:500;">${a.name}</div><div style="font-size:9px;color:var(--text3);font-family:var(--fm);">${a.yr} · App ${a._approachJumpFresh!=null?a._approachJumpFresh.toFixed(1)+'"':'—'} · CMJ ${a.cmjHeight!=null?a.cmjHeight.toFixed(1)+'"':'—'}</div></div><div style="text-align:right;"><div style="font-family:var(--fm);font-size:13px;color:var(--orange);font-weight:600;">${a.composite}</div></div>${context.api.spark(a.trend)}</div>`).join('')}
+    ${members.map((a,i)=>`<div class="p-row" data-onclick="openAth(${a.id})"><span style="font-family:var(--fm);font-size:10px;color:var(--text3);width:16px;">${i+1}</span>${context.api.ava(a)}<div style="flex:1;"><div style="font-size:12px;font-weight:500;">${a.name}</div><div style="font-size:9px;color:var(--text3);font-family:var(--fm);">${a.yr} · Vert ${a._vertJumpFresh!=null?a._vertJumpFresh.toFixed(1)+'"':'—'} · CMJ ${a.cmjHeight!=null?a.cmjHeight.toFixed(1)+'"':'—'}</div></div><div style="text-align:right;"><div style="font-family:var(--fm);font-size:13px;color:var(--orange);font-weight:600;">${a.composite}</div></div>${context.api.spark(a.trend)}</div>`).join('')}
     </div>`;
   }).join('');
 
@@ -70,7 +70,7 @@ function renderPosBoard(){
 
   // Position averages
   if(grp.length){
-    const keyMets=['approachJump','cmjHeight','courtSprint','laneAgility','peakPower'];
+    const keyMets=['fly10','sprint30','cmjHeight','vertJump','broadJump'];
     document.getElementById('pos-avgs').innerHTML=`<div style="background:var(--bg3);border-radius:var(--r);padding:10px;border:1px solid var(--border);">
       <div style="font-size:9px;color:var(--text3);font-family:var(--fm);letter-spacing:1px;margin-bottom:9px;">POSITION AVERAGES</div>
       <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:7px;">

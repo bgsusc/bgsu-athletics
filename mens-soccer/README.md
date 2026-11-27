@@ -3,8 +3,8 @@
 Independent Vite / vanilla-JS app generated from the Men's Basketball baseline
 (`tools/new-sport.mjs`). It shares no code with any other sport at runtime.
 
-- **Baseline tests:** weekly VALD force plate jumps (Force Plate + Readiness Hub), approach jump,
-  standing vertical, sprint, agility, mile run, front squat, bench press. Refine for this sport.
+- **Tests:** 10 Fly, 30m Sprint, CMJ Height (in), Vertical Jump, Broad Jump, Pull-Up and
+  Trap Bar Deadlift (estimated maxes), plus weekly VALD force plate jumps (Force Plate + Readiness Hub).
 - **Positions / event groups:** GK (Goalkeeper), DEF (Defender), MID (Midfielder), FWD (Forward).
 - Sport settings live in `src/sport.config.js`.
 

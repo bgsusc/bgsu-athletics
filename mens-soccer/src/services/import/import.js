@@ -32,11 +32,10 @@ let manEditId=null;
 
 const SRC_INFO = {
   custom:`Standard / Custom Format — flexible header detection.
-Required: Name, Position (G/F/C; PG, SF, Center etc. are recognised)
-Jumps: Approach Jump, Standing Vertical (inches)
-Speed/Agility: 3/4 Court Sprint, Lane Agility (seconds)
-Conditioning: Mile Run (m:ss, e.g. 6:15)
-Strength: Front Squat, Bench Press (1RM lbs)
+Required: Name, Position (GK/DEF/MID/FWD; CB, CM, ST, Winger etc. are recognised)
+Speed: 10 Fly, 30m Sprint (seconds)
+Jumps: CMJ Height, Vertical Jump (inches), Broad Jump (inches or ft' in", e.g. 8' 6")
+Strength: Pull-Up, Trap Bar Deadlift (estimated max, lbs)
 VALD ForceDecks: PeakPower, RSI, Asymmetry, EccRFD, ConcImpulse, EccImpulse, ContractionTime
 Header names are case-insensitive; common aliases are auto-detected.`,
   vald:`VALD Hub Export — ForceDecks CMJ Results Table.
@@ -53,12 +52,12 @@ Efficiency Score is calculated automatically as Movement load ÷ TRIMP.
 All athletes auto-matched to roster — no athlete selection needed.`,
   teambuildr:`Teambuildr Comparison Report — wide format with historical maxes.
 Export from: Teambuildr → Reports → Comparison Report → All athletes → Export CSV.
-Imports: Front Squat, Bench Press, and any tracked test (approach jump, standing vertical, 3/4 court, lane agility, mile run).
+Imports: Trap Bar Deadlift, Pull-Up, and any tracked test (10 fly, 30m sprint, CMJ, vertical jump, broad jump).
 Each athlete's all-time max per exercise is stored.
 Names will be matched to your locked canonical roster automatically.`,
-  approachvert:`Approach Jump Testing — standing reach / touch height format.
-First row should be the test title with date (e.g. "BROAD JUMP TESTING 8/26/25").
-Header row 2: Name, Standing Reach, 4 Step Approach Height (inches), 4 Step Approach Height (feet), Approach Vert (Inches).
+  approachvert:`Vertical Jump Testing — jump-and-reach (standing reach / touch height) format.
+First row should be the test title with date (e.g. "VERTICAL JUMP TESTING 8/26/26").
+Header row 2: Name, Standing Reach, Touch Height (inches), Touch Height (feet), Vertical Jump (Inches).
 Names can be last-name-only — will match to existing roster automatically.
 Will display as feet + inches on profiles.
 Empty rows (no jump data) are skipped automatically. Negative values are filtered as outliers.`,
@@ -68,15 +67,15 @@ per-exercise leaderboard export). Expected: a title row naming the test/date
 (a Rank column is fine too, it's ignored). Pick which test this file is from
 the dropdown above — auto-detected from the title where possible.
 Value formats handled automatically: plain inches for jumps (34.5"),
-plain seconds for 3/4 Court Sprint / Lane Agility, m:ss for the Mile Run (6:15),
+plain seconds for 10 Fly / 30m Sprint, inches or ft' in" for Broad Jump (8' 6"),
 plain lbs for strength lifts.
 Works for both .xlsx and .csv exports of this format.`,
   longterm:`Long-Term History (Wide Format) — a multi-year tracking sheet with
 one row per athlete/exercise and REPEATING Date+Max column pairs (Max 1,
 Max 2, Max 3...) covering however many tests you've logged over time.
 Expected columns: Name, Exercise, then pairs of (Date, Max) columns.
-Exercise names recognized: Approach Jump, Standing Vertical, 3/4 Court Sprint,
-Lane Agility, Mile Run, Front Squat, Bench Press — matched the same way as Single-Test Leaderboard.
+Exercise names recognized: 10 Fly, 30m Sprint, CMJ, Vertical Jump, Broad Jump,
+Pull-Up, Trap Bar Deadlift — matched the same way as Single-Test Leaderboard.
 This logs FULL history for every date column found (not just the most
 recent), and also updates each athlete's current value to their latest
 test. Same-day duplicate entries are automatically resolved to the best
@@ -90,10 +89,11 @@ const COL_ALIASES = {
   yr:             ['yr','year','class','grade'],
   age:            ['age'],
   test_date:      ['date','test date','session date','date tested','date of test','test_date'],
-  approachJump:    ['approachjump','approach jump','approach vertical','approach vert','max vertical','max vert','running vertical','app jump','app vert'],
-  cmjHeight:       ['cmjheight','standing vertical','standing vert','stand vert','standvert','no step vertical','vertical jump','vertical','cmj height','cmj','cmj ht','jump height (in)','jump height (cm)','jump height (flight time)','countermovement jump','cmj (in)'],
-  courtSprint:     ['courtsprint','3/4 court','three quarter court','three-quarter court','3/4 sprint','court sprint'],
-  laneAgility:     ['laneagility','lane agility','lane drill'],
+  fly10:           ['fly10','10 fly','10m fly','10 m fly','10-m fly','10yd fly','10 yd fly','10-yd fly','flying 10','fly 10','10 flying'],
+  sprint30:        ['sprint30','30m sprint','30 m sprint','30-m sprint','30 meter','30 metre','30m dash','30 m dash','30m','30 m'],
+  cmjHeight:       ['cmjheight','cmj height','cmj (in)','cmj ht','cmj','countermovement jump','counter movement jump','jump height (in)','jump height (cm)','jump height (flight time)','jump height (imp-mom)','jump height'],
+  vertJump:        ['vertjump','vertical jump','vert jump','vertical','vertec','jump and reach','jump & reach','standing vertical','standing vert','vert'],
+  broadJump:       ['broadjump','broad jump','standing broad','standing long jump','long jump','broad'],
   peakPower:      ['peakpower','peak power','peak relative power','relative peak power','power (w/kg)','pp w/kg','peak power w/kg','power','power (w)'],
   rsi:            ['rsi','rsi modified','rsi-modified','rsi mod','rsim','mrsi'],
   asymmetry:      ['asymmetry','limb symmetry index','lsi','asymmetry %','lsi %','limb asym','bilateral deficit'],
@@ -104,17 +104,16 @@ const COL_ALIASES = {
   takeoff_velocity:['takeoff velocity','takeoff velo','takeoff vel','to velocity','vertical velocity at takeoff','velocity at takeoff'],
   conc_impulse_asym:['conc impulse asym','concentric impulse asymmetry','conc imp asym','conc impulse asym (-l/+r)','concentric impulse asymmetry (-l/+r)','concentric impulse % (asym)','conc impulse % (asym)'],
   ecc_braking_asym:['ecc braking asym','eccentric braking asymmetry','ecc brake asym','ecc braking asymmetry (-l/+r)','eccentric braking asymmetry (-l/+r)','eccentric braking impulse % (asym)','ecc braking impulse % (asym)'],
-  frontSquatMax:  ['frontsquatmax','front squat max','front squat','front squat 1rm','front squat (1rm)','fs 1rm','fs max'],
-  benchMax:       ['benchmax','bench press','bench press max','bench press (1rm)','bench 1rm','bench max','barbell bench press'],
-  mileRun:         ['milerun','mile run','1 mile','1-mile','one mile','mile time'],
+  trapBarMax:      ['trapbarmax','trap bar','trap-bar','hex bar','tbdl','tb dl','deadlift'],
+  pullUpMax:       ['pullupmax','pull up','pull-up','pullup','chin up','chin-up','chinup'],
 };
 
 // ── Placeholder data audit (10-yd Split) ────────────────────────
-// An athlete's laneAgility is "placeholder" if no logged source ever actually
+// An athlete's sprint30 is "placeholder" if no logged source ever actually
 // confirmed it — meaning it's still whatever the random position-range
 // fallback (rndf) assigned when the field was first created.
 function findSprintPlaceholders(){
-  return context.api.allAthletes().filter(a=>a.laneAgility!=null && !context.api.sourceForKey(a,'laneAgility'));
+  return context.api.allAthletes().filter(a=>a.sprint30!=null && !context.api.sourceForKey(a,'sprint30'));
 }
 
 
@@ -127,7 +126,7 @@ function openSprintAudit(){
     body.innerHTML=
       `<div class="warn" style="margin-bottom:14px;">${list.length} athlete${list.length!==1?'s have':' has'} a 10-yd time that was never confirmed by a real import — it's a randomly-generated placeholder, not real data.</div>`+
       `<table class="prev-tbl" style="width:100%;margin-bottom:16px;"><thead><tr><th>Athlete</th><th>Pos</th><th>Current value shown</th></tr></thead><tbody>`+
-      list.map(a=>`<tr><td>${a._canonicalName||a.name}</td><td>${a.pos||'—'}</td><td style="color:var(--yellow);">${a.laneAgility.toFixed(2)}s</td></tr>`).join('')+
+      list.map(a=>`<tr><td>${a._canonicalName||a.name}</td><td>${a.pos||'—'}</td><td style="color:var(--yellow);">${a.sprint30.toFixed(2)}s</td></tr>`).join('')+
       `</tbody></table>`+
       `<div style="display:flex;gap:10px;">`+
       `<button data-onclick="clearSprintPlaceholders()" style="flex:1;background:var(--orange);border:none;border-radius:var(--r);padding:11px 16px;color:#fff;font-family:var(--fh);font-size:13px;font-weight:800;letter-spacing:0.5px;cursor:pointer;text-transform:uppercase;">CLEAR THESE ${list.length} TO BLANK</button>`+
@@ -154,8 +153,8 @@ function clearSprintPlaceholders(){
   if(!list.length) return;
   if(!confirm(`Clear the 10-yd Split value for ${list.length} athlete${list.length!==1?'s':''}?\n\nThey'll show as "—" until real data is imported for them. This cannot be undone.`)) return;
   for(const a of list){
-    a.laneAgility=null;
-    a.laneAgilityDate=null;
+    a.sprint30=null;
+    a.sprint30Date=null;
     a.composite=context.api.calcCompositeVB(a);
     a.tier=context.api.calcTier(a.composite);
     context.api.queueSave(a);
@@ -329,12 +328,12 @@ function handleFileSelect(e){
 }
 
 
-// "6:15" (or "6:15.4") -> 375 seconds; plain numbers are taken as seconds.
-function parseMileTime(raw){
+// Jump distances: 8' 4" (or 8'4, 8 ft 4 in) -> 100 inches; plain numbers are taken as inches.
+function parseLength(raw){
   const t=String(raw??'').trim();if(!t||t==='-')return null;
-  const m=t.match(/^(\d+):(\d{1,2}(?:\.\d+)?)$/);
-  if(m) return parseInt(m[1])*60+parseFloat(m[2]);
-  const n=parseFloat(t);return isNaN(n)?null:n;
+  const m=t.match(/^(\d+)\s*(?:'|’|ft)\s*(\d+(?:\.\d+)?)?\s*(?:"|”|''|in)?$/i);
+  if(m) return parseFloat((parseInt(m[1])*12+(m[2]?parseFloat(m[2]):0)).toFixed(1));
+  const n=parseFloat(t.replace(/["”]|in$/gi,''));return isNaN(n)?null:n;
 }
 
 function readFile(f){
@@ -597,13 +596,13 @@ let _lastSingleTestRows=null, _lastSingleTestFileName='';
 
 
 const SINGLETEST_METRIC_HINTS = {
-  approachJump:  ['approach jump','approach vert','max vert'],
-  cmjHeight:     ['standing vert','vertical jump'],
-  courtSprint:   ['3/4 court','court sprint','three quarter court'],
-  laneAgility:   ['lane agility','lane drill'],
-  mileRun:       ['mile run','1 mile','one mile'],
-  frontSquatMax: ['front squat'],
-  benchMax:      ['bench press'],
+  fly10:      ['10 fly','10m fly','flying 10','fly 10'],
+  sprint30:   ['30m sprint','30 m sprint','30 meter','30m'],
+  cmjHeight:  ['cmj','countermovement'],
+  vertJump:   ['vertical jump','vert jump','vertec','jump and reach'],
+  broadJump:  ['broad jump','standing broad','long jump'],
+  pullUpMax:  ['pull up','pull-up','pullup','chin up'],
+  trapBarMax: ['trap bar','hex bar','deadlift'],
 };
 
 
@@ -692,8 +691,8 @@ function runSingleTestParse(){
     if(raw==null) return null;
     const s=String(raw).trim();
     if(!s) return null;
-    if(metricKey==='mileRun') return parseMileTime(s);
-    if(metricKey==='approachJump'){
+    if(metricKey==='broadJump') return parseLength(s);
+    if(metricKey==='vertJump'){
       // ft/in format, e.g. 9' 6" or 9' 6.5"
       const fm=s.match(/(\d+)'\s*([\d.]+)/);
       if(fm) return parseFloat((parseInt(fm[1])*12+parseFloat(fm[2])).toFixed(1));
@@ -807,8 +806,8 @@ function processLongTermRows(rows, sheetTitle, fileName){
     if(raw==null) return null;
     const s=String(raw).trim();
     if(!s||s==='-') return null;
-    if(metricKey==='mileRun') return parseMileTime(s);
-    if(metricKey==='approachJump'){
+    if(metricKey==='broadJump') return parseLength(s);
+    if(metricKey==='vertJump'){
       const fm=s.match(/(\d+)'\s*([\d.]+)/);
       if(fm) return parseFloat((parseInt(fm[1])*12+parseFloat(fm[2])).toFixed(1));
       const n=parseFloat(s.replace(/["']/g,''));
@@ -920,9 +919,10 @@ function processLongTermRows(rows, sheetTitle, fileName){
 }
 
 // Row 1: title with date (e.g. "APPROACH VERT TESTING 4/16/26")
-// Row 2: headers — Name, Standing Reach, 4 Step Approach Height (inches), 4 Step Approach Height (feet), Approach Vert (Inches)
+// Row 2: headers — Name, Standing Reach, Touch Height (inches), Touch Height (feet), Vertical Jump (Inches)
+// (the older "4 Step Approach Height" / "Approach Vert" headers are still accepted)
 // Rows 3+: athletes — name (last-name-only allowed), values
-// Saves to test_sessions table with approachJump = 4 Step Approach Height (inches)
+// Saves to test_sessions table; the athlete's vertJump = inches jumped (touch minus reach)
 function processApproachVertRows(rows, titleRowDate){
   // rows[0] = headers (title row already stripped by parseCSV)
   // titleRowDate = ISO date extracted from title row, or null
@@ -941,13 +941,13 @@ function processApproachVertRows(rows, titleRowDate){
 
   const nameIdx           = findCol('name','athlete');
   const reachIdx          = findCol('standing reach','reach');
-  const approachInchesIdx = findCol('4 step approach height (inches)','approach height (inches)','approach height inches','4-step approach');
-  const approachFeetIdx   = findCol('4 step approach height (feet)','approach height (feet)','approach height feet');
-  const approachVertIdx   = findCol('approach vert (inches)','approach vert','approach vertical');
+  const approachInchesIdx = findCol('touch height (inches)','touch height inches','jump touch','4 step approach height (inches)','approach height (inches)','approach height inches','4-step approach');
+  const approachFeetIdx   = findCol('touch height (feet)','touch height feet','4 step approach height (feet)','approach height (feet)','approach height feet');
+  const approachVertIdx   = findCol('vertical jump (inches)','vertical jump','vert (inches)','approach vert (inches)','approach vert','approach vertical','vertical');
 
   if(nameIdx<0){
     setDZState('idle');
-    showMsg('csv-msgs','err','Could not find Name column. Make sure the "Approach Vert Testing" tab is selected and the CSV has correct headers.');
+    showMsg('csv-msgs','err','Could not find Name column. Make sure the "Vertical Jump Testing" tab is selected and the CSV has correct headers.');
     return;
   }
 
@@ -991,7 +991,7 @@ function processApproachVertRows(rows, titleRowDate){
 
   if(!sessions.length){
     setDZState('idle');
-    showMsg('csv-msgs','err','No valid rows found. Make sure the "Approach Vert Testing" tab is selected and the CSV has data.');
+    showMsg('csv-msgs','err','No valid rows found. Make sure the "Vertical Jump Testing" tab is selected and the CSV has data.');
     return;
   }
 
@@ -999,20 +999,20 @@ function processApproachVertRows(rows, titleRowDate){
   processRows._isApproachVertImport = true;
   setDZState('ready');
   const fname = readFile._lastName||'approach-vert.csv';
-  document.getElementById('dz-file-name').textContent = '\u2713 '+fname+' (approach vert test)';
+  document.getElementById('dz-file-name').textContent = '\u2713 '+fname+' (vertical jump test)';
   document.getElementById('dz-athlete-count').textContent =
     `${sessions.length} athletes \u00b7 test date ${testDate} \u00b7 ${matched.length} matched to roster`+
     (unmatched.length ? ` \u00b7 ${unmatched.length} unmatched` : '');
 
   const previewCols = ['athlete_name','test_date','approach_height_inches','approach_height_feet','approach_vert','standing_reach'];
-  const colLabels   = ['Athlete','Date','Touch (in)','Touch (ft)','Approach Vert','Reach'];
+  const colLabels   = ['Athlete','Date','Touch (in)','Touch (ft)','Vertical Jump','Reach'];
   let msgs = '';
   if(unmatched.length)
     msgs += `<div class="warn">${unmatched.length} name${unmatched.length!==1?'s':''} did not match roster: ${unmatched.slice(0,5).join(', ')}${unmatched.length>5?'...':''}. Will be added as new athletes.</div>`;
   if(errors.length)
     msgs += `<div class="warn">${errors.length} value${errors.length!==1?'s':''} filtered: ${errors.slice(0,3).join('; ')}${errors.length>3?'...':''}</div>`;
   document.getElementById('col-map-tbl').innerHTML =
-    `<div class="ok">Approach Vert format detected \u00b7 test date ${testDate}</div>${msgs}`;
+    `<div class="ok">Vertical Jump (jump-and-reach) format detected \u00b7 test date ${testDate}</div>${msgs}`;
   document.getElementById('csv-data-prev').innerHTML =
     `<table class="prev-tbl"><thead><tr>${colLabels.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>`+
     sessions.slice(0,8).map(s=>`<tr>${previewCols.map(k=>`<td>${s[k]===null||s[k]===undefined?'\u2014':s[k]}</td>`).join('')}</tr>`).join('')+
@@ -1254,7 +1254,7 @@ function processRows(rows, src, titleRowDate){
   // was causing the wrong column (a string like "4.6 L") to get picked up.
   const NO_PERCENT_FIELDS = new Set(['concImpulse','eccImpulse']);
   for(const [field,aliases] of Object.entries(COL_ALIASES)){
-    const NOT_FOR = {cmjHeight:['approach','max vert','running']};
+    const NOT_FOR = {cmjHeight:['vertical','vert jump','vertec','reach','broad','approach'],vertJump:['cmj','countermovement','broad','force','asym','takeoff','approach'],sprint30:['fly']};
     const candidates = headers
       .map((h,i)=>({h,i}))
       .filter(({h})=> !(NO_PERCENT_FIELDS.has(field) && (h.includes('%')||h.includes('asym'))))
@@ -1273,7 +1273,7 @@ function processRows(rows, src, titleRowDate){
   }
 
   // Track which metric keys were actually in this CSV (for Smart Match selective update)
-  const metricKeys=['approachJump','cmjHeight','courtSprint','laneAgility','peakPower','rsi','asymmetry','eccRFD','concImpulse','eccImpulse','contractionTime','frontSquatMax','benchMax','mileRun'];
+  const metricKeys=['vertJump','cmjHeight','fly10','sprint30','peakPower','rsi','asymmetry','eccRFD','concImpulse','eccImpulse','contractionTime','trapBarMax','pullUpMax','broadJump'];
   const presentKeys=new Set(metricKeys.filter(k=>colIdx[k]!==null));
   if(colIdx.pos!==null) presentKeys.add('pos');
   if(colIdx.yr!==null) presentKeys.add('yr');
@@ -1283,7 +1283,7 @@ function processRows(rows, src, titleRowDate){
   const athletes=data.map((row,ri)=>{
     const name=colIdx.name!==null?row[colIdx.name]?.trim():'';if(!name)return null;
     const get=(f,def)=>colIdx[f]!==null&&row[colIdx[f]]!==undefined?row[colIdx[f]].trim():def;
-    const num=(f)=>{if(f==='mileRun')return parseMileTime(get(f,''));const v=parseFloat(get(f,''));return isNaN(v)?null:v;};
+    const num=(f)=>{if(f==='broadJump')return parseLength(get(f,''));const v=parseFloat(get(f,''));return isNaN(v)?null:v;};
 
     // Position: use from CSV if present, otherwise try to match to existing athlete, else default F
     const hasPos=colIdx.pos!==null;
@@ -1315,10 +1315,10 @@ function processRows(rows, src, titleRowDate){
       id:Date.now()+ri,name,initials:(name.split(' ')[0][0]||'?')+(name.split(' ')[1]?.[0]||''),
       pos,yr:get('yr','Jr'),age:parseInt(get('age','20'))||20,av:context.api.avCls(ri),
       _hasPos:hasPos,  // flag for smart match
-      approachJump:num('approachJump')?? null,
+      vertJump:num('vertJump')?? null,
       cmjHeight:cmj?? null,
-      courtSprint:num('courtSprint')?? null,
-      laneAgility:num('laneAgility')?? null,
+      fly10:num('fly10')?? null,
+      sprint30:num('sprint30')?? null,
       peakPower:pp?? null,
       rsi:num('rsi')?? null,
       asymmetry:num('asymmetry')?? null,
@@ -1326,9 +1326,9 @@ function processRows(rows, src, titleRowDate){
       concImpulse:num('concImpulse')?? null,
       eccImpulse:num('eccImpulse')?? null,
       contractionTime:num('contractionTime')?? null,
-      frontSquatMax:num('frontSquatMax')?? null,
-      benchMax:num('benchMax')?? null,
-      mileRun:num('mileRun')?? null,
+      trapBarMax:num('trapBarMax')?? null,
+      pullUpMax:num('pullUpMax')?? null,
+      broadJump:num('broadJump')?? null,
     };
     a.composite=context.api.calcCompositeVB(a);a.tier=context.api.calcTier(a.composite);
     a.trend=context.api.TEST_BLOCKS.map(()=>Math.max(20,Math.min(100,a.composite+context.api.rnd(-14,14))));
@@ -1341,21 +1341,29 @@ function processRows(rows, src, titleRowDate){
 
 // Teambuildr exercise name → local metric key
 const TB_EX_MAP = {
-  'front squat':          'frontSquatMax',
-  'bench press':          'benchMax',
-  'barbell bench press':  'benchMax',
-  'bb bench press':       'benchMax',
-  'approach jump':        'approachJump',
-  'standing vertical':    'cmjHeight',
-  '3/4 court sprint':     'courtSprint',
-  'lane agility':         'laneAgility',
-  'mile run':             'mileRun',
+  'trap bar deadlift':    'trapBarMax',
+  'hex bar deadlift':     'trapBarMax',
+  'trap bar dl':          'trapBarMax',
+  'trap bar':             'trapBarMax',
+  'pull up':              'pullUpMax',
+  'pull-up':              'pullUpMax',
+  'pullup':               'pullUpMax',
+  'chin up':              'pullUpMax',
+  'countermovement jump': 'cmjHeight',
+  'cmj':                  'cmjHeight',
+  'vertical jump':        'vertJump',
+  'broad jump':           'broadJump',
+  '10 fly':               'fly10',
+  '10m fly':              'fly10',
+  'flying 10':            'fly10',
+  '30m sprint':           'sprint30',
+  '30 m sprint':          'sprint30',
 };
 
 // Metrics where a LOWER value is the better/all-time-best result (e.g. sprint times).
 // Everything else in TB_EX_MAP is "bigger is better" (squat/bench/vert), which is
 // the default assumption below.
-const TB_LOWER_IS_BETTER = new Set(['laneAgility','courtSprint','mileRun']);
+const TB_LOWER_IS_BETTER = new Set(['fly10','sprint30']);
 
 
 function processTB(headers, rows){
@@ -1384,7 +1392,7 @@ function processTBComparison(headers, rows){
   // Athlete name appears on first exercise row; subsequent exercises have empty Name cell.
   // Goal: extract all-time max per exercise per athlete.
   let currentAthlete = null;
-  const athleteMap = {}; // canonicalName → {courtSprint, frontSquatMax, ...}
+  const athleteMap = {}; // canonicalName → {fly10, trapBarMax, ...}
 
   for(const row of rows){
     const rawName = (row[0]||'').trim();
@@ -1425,7 +1433,7 @@ function processTBComparison(headers, rows){
     if(!athleteMap[currentAthlete]) athleteMap[currentAthlete] = {name: currentAthlete};
     if(!allEntries.length){
       // This athlete has a row for this exercise, but every date column is
-      // "-" (no valid attempt on file). For laneAgility specifically, explicitly
+      // "-" (no valid attempt on file). For sprint30 specifically, explicitly
       // clear the field rather than silently skipping — skipping left old
       // placeholder values sitting untouched even when the file clearly
       // shows "no data here." Other lifts (squat/bench/etc.) keep the old
@@ -1435,7 +1443,7 @@ function processTBComparison(headers, rows){
     }
 
     // Find all-time best and the date it was achieved. For most lifts/jumps,
-    // "best" = highest number. For time-based metrics like the 3/4 court sprint,
+    // "best" = highest number. For time-based metrics like the 10 fly and 30m sprint,
     // "best" = lowest number (fastest) — inverted below, or every sprint
     // import would report someone's SLOWEST time as their best.
     const best = TB_LOWER_IS_BETTER.has(metricKey)
@@ -1446,9 +1454,9 @@ function processTBComparison(headers, rows){
 
     // Date key for this metric
     const dateKey = {
-      courtSprint:'courtSprintDate', frontSquatMax:'frontSquatMaxDate',
-      benchMax:'benchMaxDate', mileRun:'mileRunDate',
-      laneAgility:'laneAgilityDate',
+      fly10:'fly10Date', trapBarMax:'trapBarMaxDate',
+      pullUpMax:'pullUpMaxDate', broadJump:'broadJumpDate',
+      sprint30:'sprint30Date',
     }[metricKey];
 
     if(!athleteMap[currentAthlete]) athleteMap[currentAthlete] = {name: currentAthlete};
@@ -1465,8 +1473,8 @@ function processTBComparison(headers, rows){
   const updates = [];
   const unmatched = [];
   const matched = [];
-  const presentKeys = new Set(['courtSprint','frontSquatMax','benchMax','mileRun','laneAgility',
-    'courtSprintDate','frontSquatMaxDate','benchMaxDate','mileRunDate','laneAgilityDate']);
+  const presentKeys = new Set(['fly10','trapBarMax','pullUpMax','broadJump','sprint30',
+    'fly10Date','trapBarMaxDate','pullUpMaxDate','broadJumpDate','sprint30Date']);
 
   for(const [rawName, data] of Object.entries(athleteMap)){
     const match = context.api.findBestMatch(rawName);
@@ -1492,8 +1500,8 @@ function processTBComparison(headers, rows){
     (unmatched.length ? ` · ${unmatched.length} unmatched` : '');
 
   // Preview table
-  const previewCols = ['name','approachJump','cmjHeight','courtSprint','laneAgility','mileRun','frontSquatMax','benchMax'];
-  const previewLabels = ['Athlete','Approach (in)','Stand Vert (in)','3/4 Court (s)','Lane Agil (s)','Mile','Front Squat','Bench Press'];
+  const previewCols = ['name','vertJump','cmjHeight','fly10','sprint30','broadJump','trapBarMax','pullUpMax'];
+  const previewLabels = ['Athlete','Vert Jump (in)','CMJ (in)','10 Fly (s)','30m (s)','Broad (in)','Trap Bar','Pull-Up'];
   let msgs = '';
   if(unmatched.length)
     msgs += `<div class="warn">${unmatched.length} unmatched: ${unmatched.slice(0,5).join(', ')}${unmatched.length>5?'...':''}. Will be added as new athletes.</div>`;
@@ -1575,8 +1583,8 @@ function showMappingPreview(mapInfo,athletes){
 
 function showDataPreview(athletes){
   const prev=athletes.slice(0,4);
-  const cols=['name','pos','approachJump','cmjHeight','courtSprint','peakPower','rsi','asymmetry','composite','tier'];
-  const hdrs=['Name','Pos','Approach','Stand Vert','3/4 Court','Pk Pwr','RSI','Asym%','Score','Tier'];
+  const cols=['name','pos','vertJump','cmjHeight','fly10','peakPower','rsi','asymmetry','composite','tier'];
+  const hdrs=['Name','Pos','Vert Jump','CMJ','10 Fly','Pk Pwr','RSI','Asym%','Score','Tier'];
   document.getElementById('csv-data-prev').innerHTML=`<div style="font-size:9px;color:var(--text3);font-family:var(--fm);letter-spacing:1px;margin-bottom:6px;">PREVIEW (${Math.min(4,athletes.length)} of ${athletes.length} athletes)</div><table class="prev-tbl"><thead><tr>${hdrs.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${prev.map(a=>`<tr>${cols.map(k=>`<td>${typeof a[k]==='number'&&!Number.isInteger(a[k])?a[k].toFixed(2):a[k]}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
@@ -1936,7 +1944,7 @@ async function commitCSV(replace){
     return;
   }
 
-  // Approach Vert Testing import: save sessions AND update athlete approachJump (touch height)
+  // Approach Vert Testing import: save sessions AND update athlete vertJump (touch height)
   if(processRows._isApproachVertImport){
     const avSessions=parsedData;
     const count=avSessions.length;
@@ -1955,16 +1963,16 @@ async function commitCSV(replace){
       source_file: s.source_file,
     }));
     const {saved,firstError:approachVertErr}=await context.api.saveTestSessions(sessionRows);
-    // Also update each matched athlete's approachJump (touch height in inches) so
-    // leaderboards reflect their ALL-TIME BEST touch, not just whatever this
+    // Also update each matched athlete's vertJump (inches jumped) so
+    // leaderboards reflect their ALL-TIME BEST jump, not just whatever this
     // particular file's most recent test happened to be. First collapse this
     // file down to each athlete's single best entry (a file can contain
     // multiple test dates for the same athlete), then only overwrite the
     // athlete's stored value if that best is actually higher than what's on
     // record — a lower/average test result should never erase a real PR.
     const bestByAthlete = {}; // normName → {athlete_name, approach_height_inches, approach_height_feet, source_file}
-    // Basketball: the athlete's Approach Jump is the approach VERTICAL (inches jumped:
-    // touch height minus standing reach), not the touch height Hockey and Men’s Soccer store.
+    // The athlete's Vertical Jump is the inches jumped (touch height minus standing
+    // reach, or the file's own vertical column), not the touch height.
     const vertOf=s=>s.approach_vert!=null&&!isNaN(s.approach_vert)?s.approach_vert
       :(s.approach_height_inches!=null&&s.standing_reach!=null?parseFloat((s.approach_height_inches-s.standing_reach).toFixed(1)):null);
     for(const s of avSessions){
@@ -1982,12 +1990,12 @@ async function commitCSV(replace){
     for(const s of Object.values(bestByAthlete)){
       const existing=context.api.ATHLETES.find(a=>context.api.normName(a._canonicalName||a.name)===context.api.normName(s.athlete_name));
       if(existing){
-        const isNewPR = existing.approachJump==null || s._vert>existing.approachJump;
+        const isNewPR = existing.vertJump==null || s._vert>existing.vertJump;
         if(!isNewPR){ athletesSkippedNotPR++; continue; }
-        existing.approachJump=s._vert;
-        existing.approachJumpDate=s.test_date||null;
+        existing.vertJump=s._vert;
+        existing.vertJumpDate=s.test_date||null;
         // Re-stamp source log
-        context.api.logSource(existing, s.source_file, new Set(['approachJump']));
+        context.api.logSource(existing, s.source_file, new Set(['vertJump']));
         // Recompute composite
         existing.composite=context.api.calcCompositeVB(existing);
         existing.tier=context.api.calcTier(existing.composite);
@@ -2003,13 +2011,13 @@ async function commitCSV(replace){
           initials,
           pos:SPORT.defaultPos, yr:'Jr', age:20,
           av:context.api.avCls(context.api.ATHLETES.length%6),
-          approachJump:s._vert,
+          vertJump:s._vert,
           composite:50, tier:'Proficient',
           trend:context.api.TEST_BLOCKS.map(()=>50),
           _sources:[],
           _nameLocked:false, _posLocked:false,
         };
-        context.api.logSource(newAthlete, s.source_file, new Set(['approachJump']));
+        context.api.logSource(newAthlete, s.source_file, new Set(['vertJump']));
         context.api.ATHLETES.push(newAthlete);
         context.api.queueSave(newAthlete);
         athletesAdded++;
@@ -2030,7 +2038,7 @@ async function commitCSV(replace){
   // Teambuildr comparison report: update/merge strength fields only
   if(processRows._isTBComparison){
     const updates=parsedData;
-    const presentKeys=processRows._presentKeys||new Set(['courtSprint','frontSquatMax','benchMax','mileRun','laneAgility']);
+    const presentKeys=processRows._presentKeys||new Set(['fly10','trapBarMax','pullUpMax','broadJump','sprint30']);
     const fname=readFile._lastName||'teambuildr.csv';
     let updated=0,added=0;
     for(const u of updates){
@@ -2160,8 +2168,8 @@ function loadForEdit(){
   manEditId=a.id;
   const s=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v;};
   s('m-name',a.name);s('m-pos',a.pos);s('m-yr',a.yr);s('m-age',a.age);
-  s('m-appr',a.approachJump);s('m-cmj',a.cmjHeight);s('m-vert',a.courtSprint);s('m-s10',a.laneAgility);
-  s('m-fs',a.frontSquatMax);s('m-bench',a.benchMax);s('m-hc',a.mileRun!=null?context.api.fmtMile(a.mileRun):'');
+  s('m-appr',a.vertJump);s('m-cmj',a.cmjHeight);s('m-vert',a.fly10);s('m-s10',a.sprint30);
+  s('m-fs',a.trapBarMax);s('m-bench',a.pullUpMax);s('m-hc',a.broadJump);
   s('m-pp',a.peakPower);s('m-rsi',a.rsi);s('m-asym',a.asymmetry);s('m-rfd',a.eccRFD);s('m-ci',a.concImpulse);s('m-ei',a.eccImpulse);s('m-ct',a.contractionTime);
   document.getElementById('man-del-btn').style.display='';
 }
@@ -2180,13 +2188,13 @@ function submitManual(){
   const a={
     id:manEditId??Date.now(),name,initials:(name.split(' ')[0][0]||'?')+(name.split(' ')[1]?.[0]||''),
     pos,yr:document.getElementById('m-yr').value,age:parseInt(document.getElementById('m-age').value)||20,av:context.api.avCls(context.api.ATHLETES.length%6),
-    approachJump:gn('m-appr')?? null,
+    vertJump:gn('m-appr')?? null,
     cmjHeight:gn('m-cmj')?? null,
-    courtSprint:gn('m-vert')?? null,
-    laneAgility:gn('m-s10')?? null,
-    frontSquatMax:gn('m-fs')?? null,
-    benchMax:gn('m-bench')?? null,
-    mileRun:parseMileTime(document.getElementById('m-hc').value),
+    fly10:gn('m-vert')?? null,
+    sprint30:gn('m-s10')?? null,
+    trapBarMax:gn('m-fs')?? null,
+    pullUpMax:gn('m-bench')?? null,
+    broadJump:parseLength(document.getElementById('m-hc').value),
     peakPower:gn('m-pp')?? null,
     rsi:gn('m-rsi')?? null,
     asymmetry:gn('m-asym')?? null,

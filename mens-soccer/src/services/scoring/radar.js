@@ -10,21 +10,21 @@ const setTimeout=context.setTimeout;
 const clearTimeout=context.clearTimeout;
 const requestAnimationFrame=context.requestAnimationFrame;
 // ── Men’s Soccer Performance Radar ─────────────────────────────────
-// 6-pillar framework: Explosiveness, Reactive Power, Peak Power,
-// Strength Base, Rate of Force Dev, Symmetry
+// 6-pillar framework: Vertical Power, Broad Jump, Peak Power,
+// Strength Base, Reactive Power, Speed
 // Each spoke normalized 0-100 vs position norms (or team-level max when no norm)
 const VB_RADAR = [
   {
     key:   'explosiveness',
-    label: 'Standing Vert',
-    desc:  'Standing Vertical',
-    score: (a) => radarNorm(a, 'cmjHeight', true),
+    label: 'Vertical Power',
+    desc:  'CMJ Height + Vertical Jump (avg)',
+    score: (a) => radarAvg([radarNorm(a, 'cmjHeight', true), radarNorm(a, 'vertJump', true)]),
   },
   {
-    key:   'approach',
-    label: 'Approach Jump',
-    desc:  'Approach Vertical',
-    score: (a) => radarNorm(a, 'approachJump', true),
+    key:   'horizontal',
+    label: 'Broad Jump',
+    desc:  'Horizontal Power',
+    score: (a) => radarNorm(a, 'broadJump', true),
   },
   {
     key:   'peakpower',
@@ -35,7 +35,7 @@ const VB_RADAR = [
   {
     key:   'strength',
     label: 'Strength Base',
-    desc:  'Front Squat + Bench (avg)',
+    desc:  'Trap Bar DL + Pull-Up (avg)',
     score: (a) => {
       const pos=a.pos||SPORT.defaultPos;
       const n=context.api.NORMS[pos]||context.api.NORMS[SPORT.defaultPos];
@@ -45,8 +45,8 @@ const VB_RADAR = [
         return hi===lo?0.5:Math.max(0,Math.min(1,(v-lo)/(hi-lo)));
       };
       const lifts=[
-        normLift(a.frontSquatMax,'frontSquatMax'),
-        normLift(a.benchMax,'benchMax'),
+        normLift(a.trapBarMax,'trapBarMax'),
+        normLift(a.pullUpMax,'pullUpMax'),
       ].filter(v=>v!==null);
       if(!lifts.length) return null;
       return parseFloat((lifts.reduce((s,v)=>s+v,0)/lifts.length*100).toFixed(1));
@@ -60,17 +60,23 @@ const VB_RADAR = [
   },
   {
     key:   'speed',
-    label: 'Agility',
-    desc:  'Lane Agility',
-    score: (a) => radarNorm(a, 'laneAgility', false),
+    label: 'Speed',
+    desc:  '10 Fly + 30m Sprint (avg)',
+    score: (a) => radarAvg([radarNorm(a, 'fly10', false), radarNorm(a, 'sprint30', false)]),
   },
 ];
+
+// Average of the spokes that have data (null when none do).
+function radarAvg(vals){
+  const have=vals.filter(v=>v!==null&&v!==undefined&&!isNaN(v));
+  return have.length?parseFloat((have.reduce((s,v)=>s+v,0)/have.length).toFixed(1)):null;
+}
 
 // Normalize a metric 0-100 using position-specific norms.
 // 0 = bottom of norm range, 100 = top of norm range (or beyond).
 // Falls back to ALL_METRICS max if no position norm exists.
 // valueOverride lets a caller supply a value other than a[metricKey] directly
-// (used for approachJump, where the radar should reflect the freshness-filtered value).
+// (used for vertJump, where the radar should reflect the freshness-filtered value).
 function radarNorm(a, metricKey, hb, valueOverride){
   const v = valueOverride!==undefined ? valueOverride : a[metricKey];
   if(v===null||v===undefined||isNaN(v)||v===0) return null;

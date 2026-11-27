@@ -20,7 +20,7 @@ test('regression: position averages use only measured values (no NaN, no missing
       if(!strip)return;
       // Leave exactly one athlete per position with a value and blank the rest, in both blank styles.
       const seen=new Set();
-      for(const a of athletes){if(seen.has(a.pos)){a.peakPower=strip==='missing-as-null'?null:undefined;a.laneAgility=strip==='missing-as-null'?null:undefined;}seen.add(a.pos);}
+      for(const a of athletes){if(seen.has(a.pos)){a.peakPower=strip==='missing-as-null'?null:undefined;a.sprint30=strip==='missing-as-null'?null:undefined;}seen.add(a.pos);}
     });
     const html=[];
     for(const pos of c.api.POSITIONS){
@@ -32,14 +32,14 @@ test('regression: position averages use only measured values (no NaN, no missing
   }
 });
 test('regression: a position where nobody was measured shows a dash, a partly measured one averages the measured athletes only',()=>{
-  const c=setup(athletes=>{athletes.forEach(a=>{if(a.pos===athletes[0].pos){a.laneAgility=undefined;}});
-    const same=athletes.filter(a=>a.pos===athletes[0].pos);if(same.length>1){same[0].peakPower=100;same[1].peakPower=200;same.slice(2).forEach(a=>{a.peakPower=undefined;});}});
+  const c=setup(athletes=>{athletes.forEach(a=>{if(a.pos===athletes[0].pos){a.sprint30=undefined;}});
+    const same=athletes.filter(a=>a.pos===athletes[0].pos);if(same.length>1){same[0].vertJump=20;same[1].vertJump=30;same.slice(2).forEach(a=>{a.vertJump=undefined;});}});
   const pos=c.api.ATHLETES[0].pos;
   createPosition(c).setPosTab(pos);
   const text=c.document.getElementById('pos-avgs').innerHTML.replace(/<[^>]+>/g,'|').replace(/\|+/g,'|');
   assert.match(text,/—/,'unmeasured metric renders a dash');
   const n=c.api.ATHLETES.filter(a=>a.pos===pos).length;
-  if(n>1) assert.match(text,/150/,'mean of the two measured values (100 and 200), not diluted by missing athletes');
+  if(n>1) assert.match(text,/25\.0/,'mean of the two measured values (20 and 30), not diluted by missing athletes');
 });
 test('regression: Power Testing position chart skips unmeasured positions instead of plotting NaN',()=>{
   const c=setup(athletes=>athletes.forEach(a=>{a.cmjHeight=a.pos===athletes[0].pos?undefined:a.cmjHeight;}));

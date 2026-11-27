@@ -31,7 +31,7 @@ test('kpi_history has the columns the app writes',()=>{
   for(const col of ['athlete_id','athlete_name','metric_key','test_date','value','source']) assert.ok(cols.has(col),`kpi_history.${col}`);
 });
 
-test('schema keeps every Men’s Soccer table behind basketball-only RLS and its photo bucket private',()=>{
+test('schema keeps every Men’s Soccer table behind soccer-only RLS and its photo bucket private',()=>{
   for(const t of Object.values(TABLES)) assert.match(sql,new RegExp(`'${t}'`),`${t} in RLS loop`);
   assert.equal(Object.keys(TABLES).length,4);
   assert.match(sql,/enable row level security/);

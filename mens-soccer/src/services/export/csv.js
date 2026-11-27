@@ -11,7 +11,7 @@ const clearTimeout=context.clearTimeout;
 const requestAnimationFrame=context.requestAnimationFrame;
 
 function doExport(){
-  const keys=['name','pos','yr','age','approachJump','cmjHeight','courtSprint','laneAgility','peakPower','rsi','asymmetry','eccRFD','concImpulse','eccImpulse','contractionTime','mileRun','frontSquatMax','benchMax','composite','tier'];
+  const keys=['name','pos','yr','age','vertJump','cmjHeight','fly10','sprint30','peakPower','rsi','asymmetry','eccRFD','concImpulse','eccImpulse','contractionTime','broadJump','trapBarMax','pullUpMax','composite','tier'];
   // Blank for missing/non-finite numbers (never "NaN"); quote cells containing a comma, quote or newline.
   const cell=v=>{if(v==null||(typeof v==='number'&&!Number.isFinite(v)))return '';const s=String(v);return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
   const rows=[keys,...context.api.rosterAthletes().map(a=>keys.map(k=>a[k]))];

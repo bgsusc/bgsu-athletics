@@ -15,7 +15,7 @@ function fakeClient(sports=[SPORT.id]){
     auth:{signOut:async()=>{calls.push(['signOut']);return {};}}};
 }
 
-test('the real client reads and writes only msoc_ tables and the basketball photo bucket',()=>{
+test('the real client reads and writes only msoc_ tables and the soccer photo bucket',()=>{
   const raw=fakeClient(),sb=sharedProjectClient(raw);
   for(const t of Object.keys(TABLES)) sb.from(t);
   sb.storage.from('athlete-photos');

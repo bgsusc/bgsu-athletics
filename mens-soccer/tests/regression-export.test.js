@@ -21,7 +21,7 @@ const parse=csv=>{const rows=[];let row=[],cell='',q=false;for(let i=0;i<csv.len
   row.push(cell);rows.push(row);return rows;};
 
 test('regression: CSV export writes blanks for non-finite numbers and quotes commas/quotes, keeping every row the same width',()=>{
-  const {csv}=exportCsv(a=>{a[0].mileRun=NaN;a[0].composite=Infinity;a[1]._canonicalName=a[1].name='Doe, Jane "JJ"';a[1].tier=undefined;});
+  const {csv}=exportCsv(a=>{a[0].broadJump=NaN;a[0].composite=Infinity;a[1]._canonicalName=a[1].name='Doe, Jane "JJ"';a[1].tier=undefined;});
   assert.doesNotMatch(csv,/NaN|undefined|Infinity/);
   const rows=parse(csv);
   const width=rows[0].length;
