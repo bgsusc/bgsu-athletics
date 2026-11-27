@@ -1,5 +1,6 @@
-// Men’s Basketball app module (started from the Men’s Basketball app).
+// Men’s Basketball app module (started from the Baseball app).
 // Dependencies are supplied per application instance, never through window.
+import {SPORT,normalisePosition,hexToRgba} from '../../sport.config.js';
 export function createModule(context) {
 const document=context.document;
 const window=context.window;
@@ -24,7 +25,7 @@ function inchesToFeet(inches){
 }
 
 
-function posPill(p){return`<span class="pos-pill p-${p}">${p}</span>`;}
+function posPill(p){const c=SPORT.posColors[p]||'#B8A898';return`<span class="pos-pill" title="${SPORT.posFull[p]||''}" style="background:${hexToRgba(c,0.14)};color:${c};">${p}</span>`;}
 
 
 function ava(a,sz=''){

@@ -1,5 +1,6 @@
-// Men’s Basketball app module (started from the Men’s Basketball app).
+// Men’s Basketball app module (started from the Baseball app).
 // Dependencies are supplied per application instance, never through window.
+import {SPORT,normalisePosition,hexToRgba} from '../../sport.config.js';
 export function createModule(context) {
 const document=context.document;
 const window=context.window;
@@ -36,8 +37,8 @@ const VB_RADAR = [
     label: 'Strength Base',
     desc:  'Front Squat + Bench (avg)',
     score: (a) => {
-      const pos=a.pos||'F';
-      const n=context.api.NORMS[pos]||context.api.NORMS['F'];
+      const pos=a.pos||SPORT.defaultPos;
+      const n=context.api.NORMS[pos]||context.api.NORMS[SPORT.defaultPos];
       const normLift=(v,key)=>{
         if(!v||isNaN(v)||!n[key]) return null;
         const [lo,hi]=n[key];
@@ -73,7 +74,7 @@ const VB_RADAR = [
 function radarNorm(a, metricKey, hb, valueOverride){
   const v = valueOverride!==undefined ? valueOverride : a[metricKey];
   if(v===null||v===undefined||isNaN(v)||v===0) return null;
-  const pos = a.pos||'F';
+  const pos = a.pos||SPORT.defaultPos;
   const norm = context.api.NORMS[pos]?.[metricKey];
   if(norm){
     const [lo, hi] = norm;

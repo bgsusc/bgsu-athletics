@@ -1,5 +1,6 @@
-// Men’s Basketball app module (started from the Men’s Basketball app).
+// Men’s Basketball app module (started from the Baseball app).
 import {sharedProjectClient,hasSportAccess} from '../data/shared-project.js';
+import {SPORT} from '../../sport.config.js';
 // Dependencies are supplied per application instance, never through window.
 export function createModule(context) {
 const document=context.document;
@@ -174,7 +175,7 @@ async function onLoginSuccess(){
       await sb.auth.signOut().catch(()=>{});
       currentUser=null;
       document.getElementById('login-overlay').style.display='flex';
-      document.getElementById('login-msg').innerHTML='<span style="color:var(--red);">This account does not have access to the Men’s Basketball dashboard. Ask the dashboard administrator to grant it.</span>';
+      document.getElementById('login-msg').innerHTML='<span style="color:var(--red);">This account does not have access to the '+SPORT.name+' dashboard. Ask the dashboard administrator to grant it.</span>';
       setSyncStatus('error','NO ACCESS');
       return;
     }

@@ -1,46 +1,50 @@
-// 100% synthetic Men's Basketball demo dataset. No real athlete, name, or measurement is
+// 100% synthetic demo dataset (positions and roster from sport.config.js). No real athlete, name, or measurement is
 // used. Values are generated from a fixed seed inside plausible college ranges, with
 // dates relative to "today" so the recency windows stay populated.
 import {DEMO_AVATAR} from './demo-avatar.js';
+import {SPORT} from '../../sport.config.js';
 function prng(seed){let t=seed>>>0;return()=>{t+=0x6D2B79F5;let r=Math.imul(t^t>>>15,1|t);r^=r+Math.imul(r^r>>>7,61|r);return((r^r>>>14)>>>0)/4294967296;};}
 const iso=(today,daysAgo)=>new Date(today.getTime()-daysAgo*86400000).toISOString().slice(0,10);
 const lerp=(lo,hi,q)=>lo+(hi-lo)*q;
 const cl=v=>Math.min(1,Math.max(0,v));
 
-// Names are placeholders on purpose: "Demo <Position> <Word>".
-export const DEMO_ROSTER=[
-  ['G',0.84,'Sr'],['G',0.73,'Jr'],['G',0.64,'Jr'],['G',0.55,'So'],['G',0.45,'Fr'],['G',0.36,'Fr'],
-  ['F',0.80,'Sr'],['F',0.67,'Jr'],['F',0.57,'So'],['F',0.47,'So'],['F',0.38,'Fr'],
-  ['C',0.76,'Sr'],['C',0.60,'Jr'],['C',0.48,'So'],['C',0.40,'Fr'],
-];
+// Names are placeholders on purpose: "Demo <Position name> <Word>" (roster in sport.config.js).
+export const DEMO_ROSTER=SPORT.demoRoster;
 // Names carry NO digits: the app's identity normalisation (normName) strips digits, so
 // "Demo Guard 01" and "Demo Guard 02" would be merged into one athlete by dedupe.
-const SUFFIX=['Alpha','Bravo','Charlie','Delta','Echo','Foxtrot'];
-export const DEMO_WORD={G:'Guard',F:'Forward',C:'Center'};
+export const SUFFIX=['Alpha','Bravo','Charlie','Delta','Echo','Foxtrot','Hotel','India','Juliett','Kilo','Lima','Mike'];
+export const DEMO_WORD=SPORT.posFull;
 // Intentionally incomplete records (indexes into DEMO_ROSTER) for missing-data handling.
-const NO_FORCE_PLATE=new Set([5,13]);   // no VALD sessions or force-plate fields
-const NO_STRENGTH=new Set([4]);         // no lift tests
-const NO_SPEED=new Set([10]);           // no sprint, agility or mile
-const NO_TESTING=new Set([14]);         // nothing but a name and position
+const NO_FORCE_PLATE=new Set(SPORT.demoSparse.noForcePlate);  // no VALD sessions or force-plate fields
+const NO_STRENGTH=new Set(SPORT.demoSparse.noStrength);       // no lift tests
+const NO_SPEED=new Set(SPORT.demoSparse.noSpeed);             // no sprint, agility or mile
+const NO_TESTING=new Set(SPORT.demoSparse.noTesting);         // nothing but a name and position
+// Names of the incomplete records, for the browser checks.
+export function sparseDemoNames(){
+  const seen={},names=[];
+  DEMO_ROSTER.forEach(([pos],i)=>{seen[pos]=(seen[pos]||0)+1;const s=SPORT.demoSparse;
+    if([...s.noForcePlate,...s.noStrength,...s.noSpeed,...s.noTesting].includes(i)) names.push(`Demo ${DEMO_WORD[pos]} ${SUFFIX[seen[pos]-1]}`);});
+  return names;
+}
 
 export function buildDemoTables(today=new Date()) {
   const rnd=prng(20261118);
   const athletes=[],sessions=[],history=[];
   let sid=1,hid=1;
-  const counts={G:0,F:0,C:0};
+  const counts=Object.fromEntries(SPORT.positions.map(p=>[p,0]));
   DEMO_ROSTER.forEach(([pos,q,yr],i)=>{
     const n=++counts[pos];
     const name=`Demo ${DEMO_WORD[pos]} ${SUFFIX[n-1]}`;
     const j=(spread=0.08)=>q+(rnd()-0.5)*spread*2;
     const latest=iso(today,4+i%5);
     const row={
-      id:i+1,canonical_name:name,display_name:name,initials:`D${pos}${n}`,pos,yr,age:18+['Fr','So','Jr','Sr'].indexOf(yr)+Math.floor(rnd()*2),av:`a${i%6}`,
+      id:i+1,canonical_name:name,display_name:name,initials:`D${pos[0]}${n}`,pos,yr,age:18+['Fr','So','Jr','Sr'].indexOf(yr)+Math.floor(rnd()*2),av:`a${i%6}`,
       photo_url:DEMO_AVATAR,name_locked:true,pos_locked:true,archived:false,sources:[{file:'demo-synthetic.csv',date:iso(today,5),keys:['approachJump','cmjHeight','courtSprint']}],
       trend:Array.from({length:6},(_,k)=>Math.round(30+q*45+k*2+(rnd()-0.5)*6)),
     };
     const set=(col,val)=>{row[col]=val;row[col+'_date']=latest;};
     const none=NO_TESTING.has(i);
-    const big=pos==='C'?-0.12:pos==='F'?-0.05:0;   // centers jump/run a little lower/slower
+    const big=SPORT.demoPosShift?.[pos]||0;      // some positions test a little lower in the demo
     if(!none){set('approach_jump',+lerp(28,41,cl(j()+big)).toFixed(1));set('cmj_height',+lerp(23,34,cl(j()+big)).toFixed(1));}
     if(!none&&!NO_SPEED.has(i)){
       set('court_sprint',+lerp(3.62,3.12,cl(j()+big)).toFixed(2));

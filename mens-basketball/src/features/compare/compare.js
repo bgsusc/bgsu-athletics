@@ -1,4 +1,4 @@
-// Men’s Basketball app module (started from the Men’s Basketball app).
+// Men’s Basketball app module (started from the Baseball app).
 // Dependencies are supplied per application instance, never through window.
 export function createModule(context) {
 const document=context.document;

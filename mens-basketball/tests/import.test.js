@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {services} from './support.js';
+import {SPORT} from '../src/sport.config.js';
+const P0=SPORT.positions[0], P0_ALIAS=(SPORT.posAliases[P0]||[])[0]||P0;
 
 // Custom CSV headers are matched by "contains": similar names must not steal each other's
 // column (approach vs standing vertical), and the mile run must accept m:ss.
@@ -8,10 +10,10 @@ test('custom CSV maps each basketball test header to its own metric',()=>{
   const {api}=services();
   api.ATHLETES=[];
   const headers=['Name','Position','Approach Vertical','Standing Vertical','3/4 Court Sprint','Lane Agility','1 Mile Run','Front Squat 1RM','Bench Press'];
-  const row=['Synthetic Player','PG','36.5','29.5','3.21','11.05','6:15','295','245'];
+  const row=['Synthetic Player',P0_ALIAS,'36.5','29.5','3.21','11.05','6:15','295','245'];
   api.processRows([headers,row],'custom');
   const a=api.parsedData[0];
-  assert.equal(a.pos,'G','PG normalises to G');
+  assert.equal(a.pos,P0,`${P0_ALIAS} normalises to ${P0}`);
   assert.deepEqual({approachJump:a.approachJump,cmjHeight:a.cmjHeight,courtSprint:a.courtSprint,laneAgility:a.laneAgility,mileRun:a.mileRun,frontSquatMax:a.frontSquatMax,benchMax:a.benchMax},
     {approachJump:36.5,cmjHeight:29.5,courtSprint:3.21,laneAgility:11.05,mileRun:375,frontSquatMax:295,benchMax:245});
 });

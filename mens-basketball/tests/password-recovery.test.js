@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {services} from './support.js';
+import {SPORT} from '../src/sport.config.js';
 
 // Reproduces "Auth session missing" on the Set New Password screen: the recovery session
 // must survive until the new password is saved, even for a login without Men’s Basketball access.
@@ -17,7 +18,7 @@ function setup(hash,{sports=[]}={}){
     from:t=>{calls.push('from:'+t);return {select(){return this;}};},
   };
   const c=services({config:{supabaseUrl:'https://synthetic.invalid',supabaseKey:'synthetic-anon-key'},supabase:{createClient:()=>client},
-    window:{location:{hash,search:'',origin:'https://example.invalid',pathname:'/mens-basketball/'}}});
+    window:{location:{hash,search:'',origin:'https://example.invalid',pathname:`/${SPORT.folder}/`}}});
   return {...c,calls,fire:e=>authCb&&authCb(e,{user:{email:'coach@example.invalid'}})};
 }
 

@@ -1,40 +1,49 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {services} from './support.js';
+import {SPORT} from '../src/sport.config.js';
 
+const P0=SPORT.positions[0], PD=SPORT.defaultPos;
 const base=pos=>({name:'Synthetic Player',_canonicalName:'Synthetic Player',pos});
 
-test('positions are G / F / C and common spellings normalise to them',()=>{
+test('positions come from sport.config.js and every alias normalises to its position',()=>{
   const {api}=services();
-  assert.deepEqual(api.POSITIONS,['G','F','C']);
-  for(const [raw,want] of [['PG','G'],['sg','G'],['Guard','G'],['G/F','G'],['SF','F'],['pf','F'],['Wing','F'],['F/C','F'],['C','C'],['Center','C'],['5','C'],['',null],['Coach',null]]){
-    assert.equal(api.normPos(raw),want,raw);
+  assert.deepEqual(api.POSITIONS,SPORT.positions);
+  assert.ok(SPORT.positions.includes(PD),'default position is one of the positions');
+  for(const p of SPORT.positions){
+    assert.equal(api.normPos(p),p);assert.equal(api.normPos(p.toLowerCase()),p);
+    assert.ok(SPORT.posFull[p]&&!/\d/.test(SPORT.posFull[p]),`${p} has a full name without digits (demo names)`);
+    for(const a of SPORT.posAliases[p]||[]) assert.equal(api.normPos(a),p,`${a} -> ${p}`);
   }
+  assert.equal(api.normPos(''),null);
+  if(SPORT.positions.length>1) assert.equal(api.normPos('Zzzz'),null,'unknown spellings stay unknown');
 });
 
-test('composite: top of the position range scores 100, bottom 0, times reversed',()=>{
+test('composite: top of the range scores 100, bottom 0, times reversed',()=>{
   const {api}=services();
-  const [lo,hi]=api.NORMS.G.approachJump;
-  assert.equal(api.calcCompositeVB({...base('G'),approachJump:hi}),100);
-  assert.equal(api.calcCompositeVB({...base('G'),approachJump:lo}),0);
+  const [lo,hi]=api.NORMS[P0].approachJump;
+  assert.equal(api.calcCompositeVB({...base(P0),approachJump:hi}),100);
+  assert.equal(api.calcCompositeVB({...base(P0),approachJump:lo}),0);
   for(const k of ['courtSprint','laneAgility','mileRun']){
-    const [fast,slow]=api.NORMS.G[k];
-    assert.equal(api.calcCompositeVB({...base('G'),[k]:fast}),100,`${k}: fastest = 100`);
-    assert.equal(api.calcCompositeVB({...base('G'),[k]:slow}),0,`${k}: slowest = 0`);
+    const [fast,slow]=api.NORMS[P0][k];
+    assert.equal(api.calcCompositeVB({...base(P0),[k]:fast}),100,`${k}: fastest = 100`);
+    assert.equal(api.calcCompositeVB({...base(P0),[k]:slow}),0,`${k}: slowest = 0`);
   }
-  assert.equal(api.calcCompositeVB(base('G')),0,'no data scores 0');
+  assert.equal(api.calcCompositeVB(base(P0)),0,'no data scores 0');
 });
 
 test('composite: each position is graded against its own ranges',()=>{
   const {api}=services();
-  const c=api.calcCompositeVB({...base('C'),approachJump:33}), g=api.calcCompositeVB({...base('G'),approachJump:33});
-  assert.ok(c>g,`a 33" approach is better for a center (${c}) than a guard (${g})`);
+  for(const p of SPORT.positions) for(const m of ['approachJump','cmjHeight','courtSprint','laneAgility','mileRun','frontSquatMax','benchMax']){
+    const v=(api.NORMS[p][m][0]+api.NORMS[p][m][1])/2;
+    assert.equal(api.calcCompositeVB({...base(p),[m]:v}),50,`${p}.${m}: the middle of its own range scores 50`);
+  }
 });
 
 test('strength (front squat, bench) counts; asymmetry and RSI are shown but not scored',()=>{
   const {api}=services();
-  assert.equal(api.calcCompositeVB({...base('F'),frontSquatMax:api.NORMS.F.frontSquatMax[1],benchMax:api.NORMS.F.benchMax[1]}),100);
-  const a={...base('F'),cmjHeight:api.NORMS.F.cmjHeight[1]};
+  assert.equal(api.calcCompositeVB({...base(PD),frontSquatMax:api.NORMS[PD].frontSquatMax[1],benchMax:api.NORMS[PD].benchMax[1]}),100);
+  const a={...base(PD),cmjHeight:api.NORMS[PD].cmjHeight[1]};
   assert.equal(api.calcCompositeVB({...a,asymmetry:50,rsi:0.01}),api.calcCompositeVB(a));
 });
 
@@ -56,4 +65,11 @@ test('every scored metric has norms for every position; no baseball or wearable 
   const keys=api.ALL_METRICS.map(m=>m.key);
   for(const k of ['approachJump','cmjHeight','courtSprint','laneAgility','mileRun','frontSquatMax','benchMax','peakPower']) assert.ok(keys.includes(k),k);
   for(const k of ['sixtyYard','homeToFirst','trapBarMax','backSquatMax','medBallVelo','maxExitVelo','jumpVol','acwr']) assert.ok(!keys.includes(k),k);
+});
+
+test('demo roster: known positions, at most 12 per position, sparse indexes valid',()=>{
+  const counts={};
+  for(const [p] of SPORT.demoRoster){assert.ok(SPORT.positions.includes(p),p);counts[p]=(counts[p]||0)+1;}
+  assert.ok(Object.values(counts).every(n=>n<=12),'suffix words run out after 12');
+  for(const list of Object.values(SPORT.demoSparse)) for(const i of list) assert.ok(i>=0&&i<SPORT.demoRoster.length,`index ${i}`);
 });

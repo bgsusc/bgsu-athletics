@@ -1,5 +1,6 @@
-// Men’s Basketball app module (started from the Men’s Basketball app).
+// Men’s Basketball app module (started from the Baseball app).
 // Dependencies are supplied per application instance, never through window.
+import {SPORT,normalisePosition,hexToRgba} from '../../sport.config.js';
 export function createModule(context) {
 const document=context.document;
 const window=context.window;
@@ -200,7 +201,7 @@ function addAthletesFromData({quiet=false}={}){
   context.api.toast?.(`✓ Added ${fresh.length} athlete${fresh.length===1?'':'s'} to the roster — set their positions in Roster Setup`,6000);
   return fresh.length;
 }
-const POS_DEFAULT='F'; // shown as "unassigned" until a position is saved (_posLocked)
+const POS_DEFAULT=SPORT.defaultPos; // shown as "unassigned" until a position is saved (_posLocked)
 
 return Object.defineProperties({}, {
   missingRosterNames: {enumerable:true, configurable:true, get:()=>missingRosterNames},

@@ -1,7 +1,8 @@
+import {SPORT} from '../src/sport.config.js';
 ﻿export function syntheticAthletes(count=9) {
   return Array.from({length:count},(_,id)=>({
     id,name:`Synthetic Player${String.fromCharCode(65+id)}`,_canonicalName:`Synthetic Player${String.fromCharCode(65+id)}`,
-    initials:`S${id+1}`,pos:['G','F','C'][id%3],yr:['Fr','So','Jr','Sr'][id%4],age:20,av:`a${id%6}`,
+    initials:`S${id+1}`,pos:SPORT.positions[id%SPORT.positions.length],yr:['Fr','So','Jr','Sr'][id%4],age:20,av:`a${id%6}`,
     _posLocked:true,_nameLocked:true,trend:[44,50,55,60,65,70],_sources:[],
     approachJump:99+id,approachJumpDate:'2026-10-15',cmjHeight:25+id/2,courtSprint:7.2-id/50,
     laneAgility:1.70-id/100,mileRun:1.12-id/100,homeToFirst:4.5-id/50,peakPower:2800+id*100,rsi:0.35+id/100,asymmetry:3+id/2,eccRFD:2500+id*100,

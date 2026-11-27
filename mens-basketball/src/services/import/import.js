@@ -1,5 +1,6 @@
-// Men’s Basketball app module (started from the Men’s Basketball app).
+// Men’s Basketball app module (started from the Baseball app).
 // Dependencies are supplied per application instance, never through window.
+import {SPORT,normalisePosition,hexToRgba} from '../../sport.config.js';
 export function createModule(context) {
 const document=context.document;
 const window=context.window;
@@ -262,6 +263,8 @@ function addUnmatched(){
 
 function openImport(){
   document.getElementById('imp-overlay').style.display='block';
+  const posSel=document.getElementById('m-pos');
+  if(posSel) posSel.innerHTML='<option value="">Select</option>'+SPORT.positions.map(p=>`<option value="${p}">${p} · ${SPORT.posFull[p]}</option>`).join('');
   // Real sessions keep the wording in import.html. Demo Mode is synthetic and in-memory only.
   const saveNote=document.getElementById('imp-save-note');
   if(saveNote&&context.api.demoMode) saveNote.textContent='DEMO MODE — synthetic data only. Imported changes are temporary: they exist only in this browser tab, are cleared when you reload or exit the demo, and never affect production data.';
@@ -1285,9 +1288,9 @@ function processRows(rows, src, titleRowDate){
     // Position: use from CSV if present, otherwise try to match to existing athlete, else default F
     const hasPos=colIdx.pos!==null;
     const rawPos=hasPos?get('pos',''):'';
-    let pos='F';
+    let pos=SPORT.defaultPos;
     if(hasPos&&rawPos){
-      pos=context.api.normPos(rawPos)||'F';
+      pos=context.api.normPos(rawPos)||SPORT.defaultPos;
     } else {
       // Try to find existing athlete by name for their position
       const existing=context.api.findBestMatch(name);
@@ -1694,7 +1697,7 @@ function smartMergeInto(incoming, presentKeys, fname){
       const mx=context.api.ATHLETES.reduce((m,x)=>Math.max(m,x.id),-1);
       const parts=a.name.trim().split(/\s+/);
       const newA={
-        pos:'F', yr:'Jr', age:20, av:context.api.avCls(context.api.ATHLETES.length%6),
+        pos:SPORT.defaultPos, yr:'Jr', age:20, av:context.api.avCls(context.api.ATHLETES.length%6),
         initials:(parts[0]?.[0]||'?')+(parts[parts.length-1]?.[0]||''),
         ...a, // any of these the import actually provided (e.g. a real Position column) win
         id:mx+1, _canonicalName:a.name, _nameLocked:false, _posLocked:false,
@@ -1998,7 +2001,7 @@ async function commitCSV(replace){
           name:s.athlete_name,
           _canonicalName:s.athlete_name,
           initials,
-          pos:'F', yr:'Jr', age:20,
+          pos:SPORT.defaultPos, yr:'Jr', age:20,
           av:context.api.avCls(context.api.ATHLETES.length%6),
           approachJump:s._vert,
           composite:50, tier:'Proficient',
@@ -2052,7 +2055,7 @@ async function commitCSV(replace){
           id:context.api.ATHLETES.reduce((m,a)=>Math.max(m,a.id),-1)+1,
           name:nm,_canonicalName:nm,
           initials:(parts[0]?.[0]||'?')+(parts[parts.length-1]?.[0]||''),
-          pos:'F',yr:'Jr',age:20,av:context.api.avCls(context.api.ATHLETES.length%6),
+          pos:SPORT.defaultPos,yr:'Jr',age:20,av:context.api.avCls(context.api.ATHLETES.length%6),
           _nameLocked:false,_posLocked:false,_sources:[],trend:context.api.TEST_BLOCKS.map(()=>50),
         };
         const actualKeys=[...presentKeys].filter(k=>u[k]!==undefined);

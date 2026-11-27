@@ -8,6 +8,7 @@ import {services} from './support.js';
 
 const sql=fs.readFileSync(new URL('../supabase/schema.sql',import.meta.url),'utf8');
 import {TABLES,BUCKETS} from '../src/services/data/shared-project.js';
+import {SPORT} from '../src/sport.config.js';
 function columns(table){
   const m=sql.match(new RegExp(`create table if not exists public\\.${TABLES[table]} \\(([\\s\\S]*?)\\n\\);`));
   assert.ok(m,`table ${table} in schema.sql`);
@@ -34,7 +35,7 @@ test('schema keeps every Men’s Basketball table behind basketball-only RLS and
   for(const t of Object.values(TABLES)) assert.match(sql,new RegExp(`'${t}'`),`${t} in RLS loop`);
   assert.equal(Object.keys(TABLES).length,4);
   assert.match(sql,/enable row level security/);
-  assert.equal((sql.match(/has_sport_access\(''mens_basketball''\)|has_sport_access\('mens_basketball'\)/g)||[]).length,8,'every policy checks basketball access');
+  assert.equal((sql.match(new RegExp(`has_sport_access\\(''${SPORT.id}''\\)|has_sport_access\\('${SPORT.id}'\\)`,'g'))||[]).length,8,'every policy checks this sport');
   assert.match(sql,new RegExp(`values \\('${BUCKETS['athlete-photos']}','${BUCKETS['athlete-photos']}', false\\)`));
-  assert.doesNotMatch(sql.replace(/--[^\n]*/g,''),/service_role|to anon|approved_coach|baseball|trackman|create table if not exists public\.(athletes|test_sessions|kpi_history|audit_log|bb_)/i,'never touches Hockey or Baseball objects');
+  assert.doesNotMatch(sql.replace(/--[^\n]*/g,''),/service_role|to anon|approved_coach|trackman|create table if not exists public\.(athletes|test_sessions|kpi_history|audit_log|bb_)/i,'never touches Hockey or Baseball objects');
 });

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {services,fakeDocument} from './support.js';
 import {buildDemoTables} from '../src/services/demo/demo-data.js';
+import {SPORT} from '../src/sport.config.js';
 
 function exportCsv(mutate){
   const doc=fakeDocument();let anchor;
@@ -28,5 +29,5 @@ test('regression: CSV export writes blanks for non-finite numbers and quotes com
   assert.ok(rows.some(r=>r[0]==='Doe, Jane "JJ"'),'name with comma and quotes round-trips intact');
 });
 test('regression: each sport exports under its own file name',()=>{
-  assert.equal(exportCsv(()=>{}).file,'bgsu-mens-basketball-sc.csv');
+  assert.equal(exportCsv(()=>{}).file,`bgsu-${SPORT.folder}-sc.csv`);
 });

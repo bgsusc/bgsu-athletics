@@ -1,5 +1,6 @@
-// Men’s Basketball app module (started from the Men’s Basketball app).
+// Men’s Basketball app module (started from the Baseball app).
 // Dependencies are supplied per application instance, never through window.
+import {SPORT,normalisePosition,hexToRgba} from '../../sport.config.js';
 export function createModule(context) {
 const document=context.document;
 const window=context.window;
@@ -92,7 +93,7 @@ function dbRowToAthlete(r,idx){
     a.initials=(parts[0]?.[0]||'?')+(parts[parts.length-1]?.[0]||'');
   }
   if(!a.av) a.av=context.api.avCls(idx);
-  if(!a.pos) a.pos='F'; // default position if missing
+  if(!a.pos) a.pos=SPORT.defaultPos; // default position if missing
   // Recalculate composite from current data (stored value may be stale or missing)
   a.composite=context.api.calcCompositeVB(a);
   a.tier=context.api.calcTier(a.composite);

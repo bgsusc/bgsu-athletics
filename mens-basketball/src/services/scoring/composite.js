@@ -1,5 +1,6 @@
-// Men’s Basketball app module (started from the Men’s Basketball app).
+// Men’s Basketball app module (started from the Baseball app).
 // Dependencies are supplied per application instance, never through window.
+import {SPORT,normalisePosition,hexToRgba} from '../../sport.config.js';
 export function createModule(context) {
 const document=context.document;
 const window=context.window;
@@ -9,26 +10,17 @@ const setTimeout=context.setTimeout;
 const clearTimeout=context.clearTimeout;
 const requestAnimationFrame=context.requestAnimationFrame;
 /* ═══════════════════════════════════════════════════════════════
-   DATA MODEL — BGSU MEN'S BASKETBALL
+   DATA MODEL
 ═══════════════════════════════════════════════════════════════ */
-// Started from the Men’s Basketball app; every metric below has its real basketball meaning.
-const POSITIONS = ['G','F','C'];
+// Positions, names and per-position norms come from src/sport.config.js.
+const POSITIONS = SPORT.positions;
 
 const CLASS_YEARS = ['Fr','So','Jr','Sr','5Y'];
 
-// Map any common position spelling to G / F / C (null if unrecognised). Combo listings
-// such as "G/F" use the first position.
-function normPos(raw){
-  const t=String(raw||'').trim().toUpperCase().split(/[\/,\-\s]+/)[0].replace(/[^A-Z0-9]/g,'');
-  if(!t) return null;
-  if(POSITIONS.includes(t)) return t;
-  if(/^(PG|SG|CG|GUARD|GUARDS|POINT|COMBO)$/.test(t)) return 'G';
-  if(/^(SF|PF|WING|FORWARD|FORWARDS|STRETCH)$/.test(t)) return 'F';
-  if(/^(CENTER|CENTRE|CENTERS|POST|BIG|5)$/.test(t)) return 'C';
-  return null;
-}
+// Map any position spelling to a configured code (null if unrecognised).
+function normPos(raw){ return normalisePosition(raw); }
 
-const POS_FULL = {G:'Guard',F:'Forward',C:'Center'};
+const POS_FULL = SPORT.posFull;
 
 const TIERS = ['Elite','Advanced','Proficient','Developing'];
 
@@ -39,14 +31,10 @@ const TIER_COLORS = {Elite:'#FCD34D',Advanced:'#FE5000',Proficient:'#60A5FA',Dev
 const TEST_BLOCKS = ['Aug Pre','Sep Early','Oct Mid','Nov Late','Jan Pre','Mar End'];
 
 // Position norms: [low, high] = 0 and 100 on the composite scale (reversed for times,
-// where low = fastest). ALL VALUES ARE PLACEHOLDER ESTIMATES for a college men's roster;
-// there is no BGSU history yet. Tighten them once real testing exists.
+// where low = fastest). Performance norms are PLACEHOLDER ESTIMATES (sport.config.js);
+// VALD norms below apply to every position.
 const VALD = {peakPower:[3200,6200],rsi:[0.35,0.70],asymmetry:[2,14],eccRFD:[2600,5200],concImpulse:[220,330],eccImpulse:[190,300],contractionTime:[580,760]};
-const NORMS = {
-  G: {approachJump:[32,40],cmjHeight:[26,33],courtSprint:[3.15,3.45],laneAgility:[10.6,11.6],mileRun:[330,420],frontSquatMax:[205,295],benchMax:[185,265],...VALD},
-  F: {approachJump:[31,39],cmjHeight:[25,32],courtSprint:[3.20,3.55],laneAgility:[10.9,12.0],mileRun:[345,435],frontSquatMax:[225,315],benchMax:[205,285],...VALD},
-  C: {approachJump:[28,36],cmjHeight:[23,30],courtSprint:[3.30,3.65],laneAgility:[11.2,12.4],mileRun:[360,465],frontSquatMax:[235,325],benchMax:[215,295],...VALD},
-};
+const NORMS = Object.fromEntries(POSITIONS.map(p=>[p,{...SPORT.norms[p],...VALD}]));
 
 // Mile run is stored in seconds and shown as m:ss.
 function fmtMile(v){const t=Math.round(v);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');}
@@ -118,7 +106,7 @@ function refreshApproachJumpFreshness(){
 // Because the ranges never move, a player's score only changes when his own
 // numbers change: it never depends on teammates or on when the page loaded.
 // Metrics with no data are skipped.
-const COMPOSITE_NORMS = NORMS.F; // team-wide reference range (position-specific scoring uses NORMS[pos])
+const COMPOSITE_NORMS = NORMS[SPORT.defaultPos]; // team-wide reference range (position-specific scoring uses NORMS[pos])
 
 
 // Shown but not scored: no single 'better' direction, or descriptive only.

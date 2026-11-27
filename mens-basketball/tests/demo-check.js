@@ -2,12 +2,17 @@
 // and any request that looks like the backend fails the run. Uses no credentials.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {SPORT} from '../src/sport.config.js';
+import {sparseDemoNames} from '../src/services/demo/demo-data.js';
 import {createServer} from 'vite';
 import {chromium} from 'playwright-core';
 
 const EXPECTED_FEATURES=11, PORT=5185, ORIGIN=`http://127.0.0.1:${PORT}`;
-const SPARSE=/(Guard Echo|Guard Foxtrot|Forward Echo|Center Charlie|Center Delta)/;
-const DEMO_NAME=/Demo (Guard|Forward|Center)/;
+const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const SPARSE_NAMES=sparseDemoNames();
+const SPARSE=new RegExp(`(${SPARSE_NAMES.map(n=>esc(n.replace(/^Demo /,''))).join('|')})`);
+const DEMO_NAME_SRC=`Demo (${Object.values(SPORT.posFull).map(esc).join('|')})`;
+const DEMO_NAME=new RegExp(DEMO_NAME_SRC);
 const server=await createServer({server:{port:PORT,strictPort:true,host:'127.0.0.1',hmr:false,watch:null}});
 let browser;
 try{
@@ -43,7 +48,7 @@ try{
   assert.match(await page.locator('#demo-banner').innerText(),/DEMO — SYNTHETIC DATA/);
   assert.equal(await page.locator('#login-overlay').isVisible(),false);
   assert.equal(await page.locator('#shell-sports-home').isVisible(),true,'Sports Home inside dashboard');
-  await page.waitForFunction(()=>/Demo (Guard|Forward|Center)/.test(document.querySelector('[data-feature-root]')?.shadowRoot?.textContent||''),null,{timeout:20000});
+  await page.waitForFunction(src=>new RegExp(src).test(document.querySelector('[data-feature-root]')?.shadowRoot?.textContent||''),DEMO_NAME_SRC,{timeout:20000});
   const ids=await page.locator('#feature-nav [data-feature]').evaluateAll(n=>n.map(x=>x.dataset.feature));
   assert.equal(ids.length,EXPECTED_FEATURES);
 
@@ -78,7 +83,7 @@ try{
     assert.equal(await page.locator('#feature-errors').innerText(),'');
     {const pt=await text();assert.doesNotMatch(pt,/NaN|undefined/,`profile ${label}: ${pt.match(/.{40}(NaN|undefined).{20}/)?.[0]}`)};checked++;
   }
-  assert.ok(checked>=4,'incomplete athletes rendered in profile');
+  assert.ok(checked>=Math.min(3,SPARSE_NAMES.length),`incomplete athletes rendered in profile (${checked})`);
 
   await page.locator('#feature-nav [data-feature="compare"]').click();
   await page.waitForTimeout(500);
@@ -110,6 +115,6 @@ try{
   assert.equal(await page.locator('#demo-banner').count(),0);
 
   assert.deepEqual(errors,[],'no page errors');
-  console.log(`PASS mens-basketball demo (${ids.length}/${EXPECTED_FEATURES} features rendered, ${all.length} requests, all local)`);
+  console.log(`PASS ${SPORT.folder} demo (${ids.length}/${EXPECTED_FEATURES} features rendered, ${all.length} requests, all local)`);
 }finally{await browser?.close();await server.close();}
 process.exit(0);

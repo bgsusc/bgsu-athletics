@@ -1,5 +1,6 @@
-// Men’s Basketball app module (started from the Men’s Basketball app).
+// Men’s Basketball app module (started from the Baseball app).
 // Dependencies are supplied per application instance, never through window.
+import {SPORT,normalisePosition,hexToRgba} from '../../sport.config.js';
 export function createModule(context) {
 const document=context.document;
 const window=context.window;
@@ -77,7 +78,7 @@ function renderCMJScatter(){
   const KINEXON_TYPES=new Set(['Match','Training','Lift']);
 
   // Build datasets
-  const POS_COLORS={'G':'rgba(254,80,0,0.75)','F':'rgba(96,165,250,0.75)','C':'rgba(74,222,128,0.75)'};
+  const POS_COLORS=Object.fromEntries(Object.entries(SPORT.posColors).map(([p,c])=>[p,hexToRgba(c,0.75)]));
 
   // Only VALD sessions (exclude Kinexon match/training/lift sessions which have jump height in ft)
   // Also filter to realistic CMJ range: 5-20 inches (VALD CMJ, not Kinexon ft values)
@@ -99,7 +100,7 @@ function renderCMJScatter(){
   const byAthlete={};
   for(const s of sessions){
     const nm=context.api.normName(s.athlete_name);
-    if(!byAthlete[nm]) byAthlete[nm]={name:s.athlete_name,pos:'F',points:[]};
+    if(!byAthlete[nm]) byAthlete[nm]={name:s.athlete_name,pos:SPORT.defaultPos,points:[]};
     // Find position
     const ath=context.api.rosterAthletes().find(a=>context.api.normName(a._canonicalName||a.name)===nm);
     if(ath) byAthlete[nm].pos=ath.pos;

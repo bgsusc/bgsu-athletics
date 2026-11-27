@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {services} from './support.js';
+import {SPORT} from '../src/sport.config.js';
 
 const plain=value=>JSON.parse(JSON.stringify(value));
 test('session reads are gated by both client and authenticated user',async()=>{

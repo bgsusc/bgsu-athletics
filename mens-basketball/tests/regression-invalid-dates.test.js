@@ -5,6 +5,7 @@ import {services} from './support.js';
 import {buildDemoTables} from '../src/services/demo/demo-data.js';
 import {createDemoClient} from '../src/services/demo/demo-backend.js';
 import {createModule as createReadiness} from '../src/features/readiness/readiness.js';
+import {SPORT} from '../src/sport.config.js';
 
 class StubChart{constructor(){}destroy(){}update(){}}
 const BAD=[null,undefined,'','not-a-date','2026-13-45','2026-02-30','2025-02-29','2026-00-10','2026-04-00','0000-01-01','1999-12-31','2101-01-01',20260305,{},'03/05/2026','2026-3-5'];
@@ -27,8 +28,8 @@ test('regression: isOutlier never throws on a malformed reference date; the hard
   const metric=c.api.FP_METRIC_KEYS.find(k=>c.api.FP_HARD_RANGES[k]);
   const [lo,hi]=c.api.FP_HARD_RANGES[metric];
   for(const d of BAD.filter(x=>typeof x==='string'&&x!=='')){
-    assert.equal(c.api.isOutlier(metric,hi*10,'Demo Guard Alpha',d),true,`out-of-range value stays an outlier (refDate ${d})`);
-    assert.equal(c.api.isOutlier(metric,(lo+hi)/2,'Demo Guard Alpha',d),false,`in-range value is not flagged by a guessed window (refDate ${d})`);
+    assert.equal(c.api.isOutlier(metric,hi*10,`Demo ${SPORT.posFull[SPORT.demoRoster[0][0]]} Alpha`,d),true,`out-of-range value stays an outlier (refDate ${d})`);
+    assert.equal(c.api.isOutlier(metric,(lo+hi)/2,`Demo ${SPORT.posFull[SPORT.demoRoster[0][0]]} Alpha`,d),false,`in-range value is not flagged by a guessed window (refDate ${d})`);
   }
 });
 test('regression: valid-date results are identical with and without malformed-date sessions present (valid data parity)',()=>{

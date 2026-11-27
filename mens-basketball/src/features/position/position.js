@@ -1,5 +1,6 @@
-// Men’s Basketball app module (started from the Men’s Basketball app).
+// Men’s Basketball app module (started from the Baseball app).
 // Dependencies are supplied per application instance, never through window.
+import {SPORT,normalisePosition,hexToRgba} from '../../sport.config.js';
 export function createModule(context) {
 const document=context.document;
 const window=context.window;
@@ -29,11 +30,11 @@ function renderPositionRadar(grp){
 }
 
 /* ─── POSITION ─── */
-let activePos='G';
+let activePos=SPORT.positions[0];
 
 
 function initPos(){
-  const posColors={G:'#FE5000',F:'#60A5FA',C:'#4ADE80'};
+  const posColors=SPORT.posColors;
   document.getElementById('pos-kpi-strip').innerHTML=context.api.POSITIONS.map(p=>{
     const g=context.api.rosterAthletes().filter(a=>a.pos===p);
     const avg=g.length?Math.round(g.reduce((s,a)=>s+a.composite,0)/g.length):0;

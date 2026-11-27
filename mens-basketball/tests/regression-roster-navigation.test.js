@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {services} from './support.js';
 import {buildDemoTables} from '../src/services/demo/demo-data.js';
 import {createDemoClient} from '../src/services/demo/demo-backend.js';
+import {SPORT} from '../src/sport.config.js';
 
 const load=api=>{const t=buildDemoTables(new Date('2026-03-01'));api.ATHLETES=t.athletes.map((r,i)=>api.dbRowToAthlete(r,i)).map((a,i)=>({...a,id:i}));return t;};
 
@@ -27,7 +28,7 @@ test('regression: finishing login re-renders the feature the user opened while d
     const nav=[];
     const {api}=services({navigate:async id=>{nav.push(id);return true;},activeFeature:()=>active,setTimeout:fn=>{fn();return 0;}});
     // A real (non-demo) login: the account is granted Men’s Basketball in the shared project.
-    api.sb=Object.assign(createDemoClient(buildDemoTables(new Date('2026-03-01'))),{rpc:async()=>({data:['mens_basketball'],error:null})});api.currentUser={id:'demo'};
+    api.sb=Object.assign(createDemoClient(buildDemoTables(new Date('2026-03-01'))),{rpc:async()=>({data:[SPORT.id],error:null})});api.currentUser={id:'demo'};
     await api.onLoginSuccess();
     assert.deepEqual(nav,Array(2).fill(active||'dashboard'),`active=${active}`);
   }

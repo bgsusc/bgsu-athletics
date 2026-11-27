@@ -1,5 +1,6 @@
-// Men’s Basketball app module (started from the Men’s Basketball app).
+// Men’s Basketball app module (started from the Baseball app).
 // Dependencies are supplied per application instance, never through window.
+import {SPORT,normalisePosition,hexToRgba} from '../../sport.config.js';
 export function createModule(context) {
 const document=context.document;
 const window=context.window;
@@ -19,7 +20,7 @@ let rosterDraft = {};
 let rosterFilter = 'all';
 
 
-const POS_UNSET_SENTINEL = 'F';
+const POS_UNSET_SENTINEL = SPORT.defaultPos;
 
 
 function setRosterFilter(f){
@@ -30,6 +31,8 @@ function setRosterFilter(f){
 
 
 function initRoster(){
+  const chips=document.getElementById('rf-positions');
+  if(chips) chips.innerHTML=SPORT.positions.map(p=>`<div class="chip${rosterFilter===p?' active':''}" id="rf-${p}" title="${SPORT.posFull[p]}" data-onclick="setRosterFilter('${p}')">${p}</div>`).join('');
   rosterDraft={};
   renderRosterGrid();
   context.api.updateRosterBadge();
@@ -86,7 +89,7 @@ function renderRosterGrid(){
     return;
   }
 
-  const POS_COLORS_MAP={G:'var(--orange)',F:'var(--blue)',C:'var(--green)'};
+  const POS_COLORS_MAP=SPORT.posColors;
 
   document.getElementById('roster-grid').innerHTML=athletes.map(a=>{
     const draft=rosterDraft[a.id]||{};

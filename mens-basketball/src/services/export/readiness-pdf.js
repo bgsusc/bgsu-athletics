@@ -1,5 +1,6 @@
-// Men’s Basketball app module (started from the Men’s Basketball app).
+// Men’s Basketball app module (started from the Baseball app).
 // Dependencies are supplied per application instance, never through window.
+import {SPORT,normalisePosition,hexToRgba} from '../../sport.config.js';
 export function createModule(context) {
 const document=context.document;
 const window=context.window;
@@ -52,7 +53,7 @@ function exportReadinessPdf(){
   const prHtml=prNames.length
     ? `<table><tr><th class="l">Athlete</th><th class="l">PR (previous best)</th></tr>${prNames.map(n=>`<tr><td class="l"><b>${n}</b></td><td class="l pr">${Object.keys(prs[n]).map(k=>`${prLabel[k]} ${prFmt[k](prs[n][k].value)}" (was ${prFmt[k](prs[n][k].prev)}")`).join(', ')}</td></tr>`).join('')}</table>`
     : '<div class="rp-sub">No new PRs on this date.</div>';
-  const head=`<div class="rp-head"><div><div class="rp-title">BGSU MEN’S BASKETBALL · READINESS REPORT</div><div class="rp-sub">${dateStr}</div></div><div class="rp-sub">VALD ForceDecks CMJ · ${r.testedCount} tested</div></div>`;
+  const head=`<div class="rp-head"><div><div class="rp-title">BGSU ${SPORT.upper} · READINESS REPORT</div><div class="rp-sub">${dateStr}</div></div><div class="rp-sub">VALD ForceDecks CMJ · ${r.testedCount} tested</div></div>`;
   document.getElementById('readiness-print').innerHTML=`
     <div class="rp-page">${head}
       <div class="rp-score"><div class="rp-num" style="color:${bandColor}">${r.score}</div>

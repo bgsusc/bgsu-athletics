@@ -4,13 +4,14 @@ import fs from 'node:fs';
 import {createDemoClient} from '../src/services/demo/demo-backend.js';
 import {buildDemoTables} from '../src/services/demo/demo-data.js';
 import {services} from './support.js';
+import {SPORT} from '../src/sport.config.js';
 
-const POSITIONS=['C','F','G'];
+const POSITIONS=[...new Set(SPORT.demoRoster.map(r=>r[0]))].sort();
 test('demo dataset is synthetic, varied, dated and deliberately incomplete',()=>{
   const t=buildDemoTables(new Date('2026-11-03T12:00:00Z'));
   assert.ok(t.athletes.length>=12);
   assert.deepEqual([...new Set(t.athletes.map(a=>a.pos))].sort(),POSITIONS);
-  assert.ok(t.athletes.every(a=>/^Demo (Guard|Forward|Center) [A-Z][a-z]+$/.test(a.canonical_name)),'placeholder names only');
+  assert.ok(t.athletes.every(a=>new RegExp(`^Demo (${Object.values(SPORT.posFull).join('|')}) [A-Z][a-z]+$`).test(a.canonical_name)),'placeholder names only');
   assert.ok(new Set(t.test_sessions.map(s=>s.test_date)).size>=8,'multiple testing dates');
   const names=new Set(t.athletes.map(a=>a.canonical_name));
   assert.ok(t.test_sessions.every(s=>s.jump_height!=null),'force plate sessions only (no wearables)');
@@ -45,7 +46,7 @@ test('in-memory client serves reads and keeps writes local',async()=>{
 });
 test('demo mode never creates a real Supabase client or contacts the backend',async()=>{
   let created=0;
-  const api=services({window:{location:{hash:'#demo',pathname:'/mens-basketball/'},addEventListener(){}},supabase:{createClient(){created++;throw new Error('real client');}},config:{}}).api;
+  const api=services({window:{location:{hash:'#demo',pathname:`/${SPORT.folder}/`},addEventListener(){}},supabase:{createClient(){created++;throw new Error('real client');}},config:{}}).api;
   assert.equal(api.demoMode,true);
   assert.equal(api.initSupabase(),false);
   await api.bootSupabase();
@@ -54,7 +55,7 @@ test('demo mode never creates a real Supabase client or contacts the backend',as
 });
 test('outside demo mode the normal Supabase flow is unchanged',()=>{
   let created=0;
-  const api=services({window:{location:{hash:'',pathname:'/mens-basketball/'},addEventListener(){}},supabase:{createClient(){created++;return {auth:{onAuthStateChange(){}}};}},config:{supabaseUrl:'https://x.invalid',supabaseKey:'k'}}).api;
+  const api=services({window:{location:{hash:'',pathname:`/${SPORT.folder}/`},addEventListener(){}},supabase:{createClient(){created++;return {auth:{onAuthStateChange(){}}};}},config:{supabaseUrl:'https://x.invalid',supabaseKey:'k'}}).api;
   assert.equal(api.demoMode,false);
   assert.equal(api.initSupabase(),true);
   assert.equal(created,1);
