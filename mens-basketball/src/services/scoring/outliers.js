@@ -96,11 +96,15 @@ function isOutlier(metric, value, athleteName, refDate){
 
 function _isOutlierUncached(metric, value, athleteRows, refDate){
   if(value===null||value===undefined||isNaN(value)) return false;
-  if(!FP_METRIC_KEYS.includes(metric)) return false;
 
-  // Hard sanity check
+  // Hard sanity check — applies to EVERY metric with a range (mRSI and Power
+  // included). It used to sit behind the FP_METRIC_KEYS check below, so the
+  // mRSI (0–1.2) and Power (800–7500 W) limits were never applied anywhere.
   const range=FP_HARD_RANGES[metric];
   if(range && (value<range[0]||value>range[1])) return true;
+
+  // The rolling "30% off own average" check only runs for these metrics.
+  if(!FP_METRIC_KEYS.includes(metric)) return false;
 
   // Rolling average check — only if enough historical data.
   // IMPORTANT: this baseline is scoped to a recent window (60 days back from
