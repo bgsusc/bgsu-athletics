@@ -3,3 +3,8 @@
 # been applied). Baseball and Men's Basketball also have their own repo variables.
 baseball
 mens-basketball
+womens-basketball
+mens-golf
+womens-golf
+softball
+womens-soccer
