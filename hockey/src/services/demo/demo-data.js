@@ -104,7 +104,8 @@ export function buildDemoTables(today=new Date()) {
           kinexon_load_per_min:+(load/(game?300:260)).toFixed(2),
           kinexon_exertions:g?Math.floor(rnd()*2):Math.round((game?9:6)*heavy*(0.5+rnd())),
           kinexon_skating_min:+((g?5:10)*heavy*(0.8+rnd()*0.4)*(game?1.25:1)).toFixed(2),
-          kinexon_gliding_min:+glide.toFixed(2)});
+          kinexon_gliding_min:+glide.toFixed(2),
+          kinexon_down_on_pads:g?Math.round((game?55:160)*(0.85+rnd()*0.3)):0});
       }
     }
     // Firstbeat sessions: the HR history from before the switch to Kinexon
@@ -121,7 +122,24 @@ export function buildDemoTables(today=new Date()) {
       }
     }
   });
-  return {athletes,test_sessions:sessions,kpi_history:history,session_drills:[],audit_log:[
+  // Kinexon drill (phase) breakdown per on-ice day: team min / average / max per drill.
+  // Generic drill names; games are split by period.
+  const kinexon_drills=[];let kid=1;
+  const kxDays=[...new Map(sessions.filter(s=>s.kinexon_load!=null&&s.test_date>=iso(today,20)).map(s=>[s.test_date,s.kinexon_session_type])).entries()];
+  const DRILLS=['Warm-up Skate','Breakout Rush','2v1 Low','Battle Drill','Small-Area Game','Power Play','Conditioning Skate'];
+  for(const [date,type] of kxDays){
+    const names=type==='Game'?['Period 1','Period 2','Period 3']:DRILLS;
+    names.forEach((drill,k)=>{
+      const big=type==='Game'?2.2:0.6+((k*37)%10)/10;
+      const avg={load:30*big,load_per_min:3.2+rnd()*1.6,exertions:1+big*3*rnd()+big,skating_min:1.2*big+rnd(),gliding_min:4+big*4+rnd()*2,down_on_pads:8+big*14*rnd()+big*5};
+      for(const [metric,a] of Object.entries(avg)){
+        const r=v=>+v.toFixed(2);
+        kinexon_drills.push({id:kid++,test_date:date,session_type:type,drill_order:k+1,drill_name:drill,metric,num_phases:1,observations:13,
+          min_value:r(metric==='exertions'?1:a*0.6),avg_value:r(a),max_value:r(a*(1.35+rnd()*0.2))});
+      }
+    });
+  }
+  return {athletes,test_sessions:sessions,kpi_history:history,session_drills:[],kinexon_drills,audit_log:[
     {id:1,changed_at:new Date(today.getTime()-3600e3).toISOString(),athlete_name:athletes[0].canonical_name,action:'update',changed_by:'demo@synthetic.invalid',changed_fields:{fields:['demo (synthetic entry)']}},
   ]};
 }

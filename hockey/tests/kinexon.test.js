@@ -23,7 +23,7 @@ test('kinexon export: semicolon CSV parses to one entry per player; the team-ave
   assert.equal(skipped,1,'"Ø All players" skipped');
   assert.equal(entries.length,3);
   assert.deepEqual(entries[0],{name:'Synthetic Skater A',number:'10',date:null,kinexon_load:200.42,kinexon_load_per_min:0.51,
-    kinexon_exertions:6,kinexon_skating_min:9.77,kinexon_gliding_min:55.93});
+    kinexon_exertions:6,kinexon_skating_min:9.77,kinexon_gliding_min:55.93,kinexon_down_on_pads:null});
   assert.equal(entries[2].kinexon_exertions,0,'zero exertions stays 0, not blank');
 });
 
@@ -128,4 +128,70 @@ test('kinexon: 14-day calendar bands are green below, yellow inside and red abov
   assert.deepEqual([4,5,10,11].map(v=>m.kxBandColor(v,exertions.lo,exertions.hi)),[G,Y,Y,R]);
   assert.deepEqual([8.5,9,13,13.5].map(v=>m.kxBandColor(v,skating.lo,skating.hi)),[G,Y,Y,R]);
   assert.equal(m.kxBandColor(null,1,2),'var(--bg3)','no data stays neutral');
+});
+
+// Same layout as Kinexon's drill (phase) export: metric blocks separated by blank rows.
+const DRILL_CSV=[
+  'Metric;"Phase type";"Num. phases";Observations;Min.;Average;Max.',
+  '"Accumulated Hockey Load";"Drill One";1;20;24.03;33.78;48.19',
+  '"Accumulated Hockey Load";"Drill Two";1;20;35.93;58.4;75.19',
+  ';;;;;;',
+  '"Accumulated Hockey Load / min";"Drill One";1;20;3.35;4.71;6.72',
+  '"Accumulated Hockey Load / min";"Drill Two";1;20;2.31;3.76;4.84',
+  ';;;;;;',
+  '"Hockey Exertions";"Drill One";1;20;1;2.29;4',
+  '"Time Skating (s)";"Drill One";1;20;00:01:00;00:02:01;00:04:05',
+  '"Time Gliding (s)";"Drill Two";1;20;00:11:17;00:12:39;00:13:41',
+  '"Down on Pads";"Drill Two";1;20;9;16.33;22',
+  '',
+].join('\n');
+
+test('kinexon drills: the drill (phase) export parses to drill × metric rows with min / average / max',()=>{
+  const {api}=services();
+  const rows=api.splitDelimited(DRILL_CSV);
+  assert.ok(api.isKinexonDrillHeader(rows[0]));
+  assert.equal(api.isKinexonHockeyHeader(rows[0]),false,'not mistaken for the player summary');
+  const {rows:out,drills,error}=api.parseKinexonDrills(rows);
+  assert.equal(error,null);
+  assert.deepEqual(drills,['Drill One','Drill Two'],'drill order kept as in the file');
+  const g=(d,m)=>out.find(r=>r.drill_name===d&&r.metric===m);
+  assert.deepEqual([g('Drill Two','load').min_value,g('Drill Two','load').avg_value,g('Drill Two','load').max_value],[35.93,58.4,75.19]);
+  assert.equal(g('Drill One','load_per_min').avg_value,4.71,'"/ min" is not mistaken for load');
+  assert.equal(g('Drill One','skating_min').avg_value,2.02,'hh:mm:ss -> minutes');
+  assert.equal(g('Drill Two','gliding_min').max_value,13.68);
+  assert.equal(g('Drill Two','down_on_pads').avg_value,16.33);
+  assert.equal(g('Drill Two','load').drill_order,2);
+  assert.equal(out.length,8,'blank separator rows skipped (8 data rows)');
+});
+
+test('kinexon: player summary reads Down on Pads; same-day sessions add it up',()=>{
+  const {api}=services();
+  const rows=api.splitDelimited('Name;Number;"Accumulated Hockey Load";"Hockey Load / min";"Hockey Exertions";"Time Skating";"Time Gliding";"Down on Pads"\n"Synthetic Goalie C";1;269.92;0.45;1;00:18:58;01:21:52;160\n"Synthetic Skater A";10;303.4;0.5;13;00:15:10;01:25:41;0');
+  const {entries}=api.parseKinexonHockey(rows);
+  assert.equal(entries[0].kinexon_down_on_pads,160);
+  assert.equal(entries[1].kinexon_down_on_pads,0);
+  assert.equal(entries[0].kinexon_gliding_min,81.87,'over-an-hour gliding (01:21:52) parses');
+  assert.equal(api.addKinexonSessions({kinexon_load:1,kinexon_down_on_pads:100},{kinexon_load:1,kinexon_down_on_pads:60}).kinexon_down_on_pads,160);
+});
+
+test('kinexon: month.day file names ("prac12.1.csv") give the session date',()=>{
+  const {api}=services();
+  api.kxDateFromFileName._today='2026-12-01';
+  assert.equal(api.kxDateFromFileName('prac12.1.csv'),'2026-12-01');
+  assert.equal(api.kxDateFromFileName('prac2_12.1.csv'),'2026-12-01','"2_12" is not read as Feb 12');
+  assert.equal(api.kxDateFromFileName('prac11.28.csv'),'2026-11-28');
+  api.kxDateFromFileName._today='2027-01-05';
+  assert.equal(api.kxDateFromFileName('prac12.30.csv'),'2026-12-30','late-December file opened in January is last year');
+  delete api.kxDateFromFileName._today;
+});
+
+test('kinexon: demo data has goalie Down on Pads and a drill breakdown per recent session',()=>{
+  const t=buildDemoTables(new Date('2026-11-27T12:00:00Z'));
+  const goalieNames=new Set(t.athletes.filter(a=>a.pos==='G').map(a=>a.canonical_name));
+  const kx=t.test_sessions.filter(s=>s.kinexon_load!=null);
+  assert.ok(kx.filter(s=>goalieNames.has(s.athlete_name)).every(s=>s.kinexon_down_on_pads>0));
+  assert.ok(kx.filter(s=>!goalieNames.has(s.athlete_name)).every(s=>s.kinexon_down_on_pads===0));
+  assert.ok(t.kinexon_drills.length>100);
+  assert.ok(t.kinexon_drills.every(r=>r.min_value<=r.avg_value&&r.avg_value<=r.max_value));
+  assert.ok(new Set(t.kinexon_drills.map(r=>r.metric)).size===6);
 });

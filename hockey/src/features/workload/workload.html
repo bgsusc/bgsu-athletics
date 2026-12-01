@@ -20,6 +20,7 @@
             <option value="kinexon_skating_min">Sort: Time Skating</option>
             <option value="acute">Sort: 7-Day Load</option>
             <option value="acwr">Sort: ACWR</option>
+            <option value="kinexon_down_on_pads">Sort: Down on Pads</option>
           </select>
         </div>
       </div>
@@ -27,7 +28,7 @@
       <div style="overflow-x:auto;">
         <table style="width:100%;border-collapse:collapse;font-size:11px;font-family:var(--fm);">
           <thead><tr style="background:var(--orange);color:#fff;">
-            <th style="padding:7px 10px;text-align:left;font-family:var(--fh);font-size:10px;">#</th><th style="padding:7px 10px;text-align:left;font-family:var(--fh);font-size:10px;">Athlete</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Pos</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Type</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Hockey Load</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Load/min</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Exertions</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Skating</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Gliding</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">7-Day Load</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">28-Day Wkly Avg</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">ACWR</th>
+            <th style="padding:7px 10px;text-align:left;font-family:var(--fh);font-size:10px;">#</th><th style="padding:7px 10px;text-align:left;font-family:var(--fh);font-size:10px;">Athlete</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Pos</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Type</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Hockey Load</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Load/min</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Exertions</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Skating</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Gliding</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">7-Day Load</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">28-Day Wkly Avg</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">ACWR</th><th style="padding:7px 10px;text-align:center;font-family:var(--fh);font-size:10px;">Down on Pads</th>
           </tr></thead>
           <tbody id="kx-tbody"></tbody>
         </table>
@@ -37,6 +38,41 @@
         ACWR = 7-Day Load ÷ 28-Day Wkly Avg, shown once a player has 21+ days of Kinexon history ·
         <span style="color:#60A5FA;">&lt;0.8 low</span> · <span style="color:#4ADE80;">0.8–1.3 target</span> · <span style="color:#FCD34D;">1.3–1.5 caution</span> · <span style="color:#F87171;">&gt;1.5 high</span>
       </div>
+    </div>
+
+    <!-- SKATING VS GLIDING (skaters) + GOALIES (down on pads) -->
+    <div class="grid2" style="gap:14px;margin-bottom:14px;">
+      <div class="card">
+        <div class="card-header"><div class="ctitle"><div class="cdot"></div>Skating vs Gliding — Skaters</div>
+          <div id="kx-sg-label" style="font-size:10px;font-family:var(--fm);color:var(--text3);">minutes per skater · selected session</div></div>
+        <div class="cw" id="kx-sg-wrap" style="height:320px;"><canvas id="kx-sg-chart" role="img" aria-label="Time skating versus time gliding for each skater">Stacked bars of skating and gliding minutes for each skater.</canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="ctitle"><div class="cdot"></div>Goalies — Down on Pads</div>
+          <div style="font-size:10px;font-family:var(--fm);color:var(--text3);">selected session</div></div>
+        <div id="kx-goalies"></div>
+      </div>
+    </div>
+
+    <!-- KINEXON DRILL BREAKDOWN (team min / avg / max per drill) -->
+    <div class="card" style="margin-bottom:14px;">
+      <div class="card-header" style="flex-wrap:wrap;gap:10px;">
+        <div class="ctitle"><div class="cdot"></div>Drill Breakdown</div>
+        <label style="font-size:10px;color:var(--tan);font-family:var(--fm);letter-spacing:0.5px;display:flex;align-items:center;gap:6px;">
+          CHART
+          <select id="kx-drill-metric" data-onchange="renderKXDrills()" style="background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:5px 10px;color:var(--text);font-family:var(--fm);font-size:11px;">
+            <option value="load">Hockey Load</option>
+            <option value="load_per_min">Load / min</option>
+            <option value="exertions">Exertions</option>
+            <option value="skating_min">Time Skating (min)</option>
+            <option value="gliding_min">Time Gliding (min)</option>
+            <option value="down_on_pads">Down on Pads (goalies)</option>
+          </select>
+        </label>
+      </div>
+      <div id="kx-drill-label" style="font-size:10px;color:var(--text3);font-family:var(--fm);margin-bottom:6px;">Team average per drill (bar) and the range from lowest to highest player (shaded)</div>
+      <div class="cw" style="height:240px;"><canvas id="kx-drill-chart" role="img" aria-label="Team average and range per drill">Average and min–max range per drill for the selected metric.</canvas></div>
+      <div id="kx-drill-table" style="margin-top:10px;overflow-x:auto;"></div>
     </div>
 
     <!-- KINEXON 28-DAY TREND -->
