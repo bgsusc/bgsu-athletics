@@ -213,3 +213,10 @@ test('kinexon: demo data has goalie Down on Pads and a drill breakdown per recen
   assert.ok(t.kinexon_drills.every(r=>r.min_value<=r.avg_value&&r.avg_value<=r.max_value));
   assert.ok(new Set(t.kinexon_drills.map(r=>r.metric)).size===6);
 });
+
+test('kinexon: the default session date is the LOCAL date, not tomorrow in UTC',()=>{
+  const {api}=services();
+  // 9:59 p.m. on Nov 27 local time: the UTC date is already Nov 28 in Ohio.
+  const evening=new Date(2026,10,27,21,59);
+  assert.equal(api.kxLocalToday(evening),'2026-11-27');
+});

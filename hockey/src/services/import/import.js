@@ -1365,6 +1365,11 @@ function splitDelimited(txt){
 
 
 // Game days come from the schedule (src/schedule.js): the type defaults to "Game" on them.
+// Today's date where the coach is. toISOString() is UTC, which is already TOMORROW in the
+// evening in Ohio, so a post-game import used to default to the next day.
+function kxLocalToday(now=new Date()){
+  return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+}
 function kxTypeOptions(date){
   const t=gameOn(date)?'Game':'Practice';
   return ['Practice','Game','Other'].map(o=>`<option${o===t?' selected':''}>${o}</option>`).join('');
@@ -1507,7 +1512,7 @@ function processKinexonHockeyRows(rows, fileName){
   processRows._isKinexonDrillImport=false;processRows._kxDrillData=null;
   processRows._kxUnmatched=unmatched;
   const fileDate=entries.find(e=>e.date)?.date||kxDateFromFileName(fileName||readFile._lastName);
-  const defaultDate=fileDate||new Date().toISOString().slice(0,10);
+  const defaultDate=fileDate||kxLocalToday();
   const fname=fileName||readFile._lastName||'kinexon.csv';
   document.getElementById('dz-file-name').textContent='✓ '+fname+' (Kinexon hockey load)';
   document.getElementById('dz-athlete-count').textContent=
@@ -1592,7 +1597,7 @@ function processKinexonDrillRows(rows, fileName){
   processRows._isKinexonHockeyImport=false;processRows._kxData=null;
   processRows._isKinexonDrillImport=true;processRows._kxDrillData=drillRows;
   const fileDate=kxDateFromFileName(fileName||readFile._lastName);
-  const defaultDate=fileDate||new Date().toISOString().slice(0,10);
+  const defaultDate=fileDate||kxLocalToday();
   const metrics=[...new Set(drillRows.map(r=>r.metric))];
   document.getElementById('dz-file-name').textContent='✓ '+(fileName||readFile._lastName||'kinexon-drills.csv')+' (Kinexon drill breakdown)';
   document.getElementById('dz-athlete-count').textContent=`${drills.length} drills · ${metrics.length} metrics · team min / average / max`;
@@ -2769,6 +2774,7 @@ return Object.defineProperties({}, {
   kxDrillMetricKey: {enumerable:true, configurable:true, get:()=>kxDrillMetricKey},
   kxDateChanged: {enumerable:true, configurable:true, get:()=>kxDateChanged},
   kxTypeOptions: {enumerable:true, configurable:true, get:()=>kxTypeOptions},
+  kxLocalToday: {enumerable:true, configurable:true, get:()=>kxLocalToday},
   processRows: {enumerable:true, configurable:true, get:()=>processRows},
   TB_EX_MAP: {enumerable:true, configurable:true, get:()=>TB_EX_MAP},
   TB_LOWER_IS_BETTER: {enumerable:true, configurable:true, get:()=>TB_LOWER_IS_BETTER},
