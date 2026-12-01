@@ -1,5 +1,6 @@
 // Extracted from the authoritative reference; see source line annotations.
 // Dependencies are supplied per application instance, never through window.
+import {gameOn,gameLabel} from '../../schedule.js';
 export function createModule(context) {
 const document=context.document;
 const window=context.window;
@@ -1363,6 +1364,18 @@ function splitDelimited(txt){
 }
 
 
+// Game days come from the schedule (src/schedule.js): the type defaults to "Game" on them.
+function kxTypeOptions(date){
+  const t=gameOn(date)?'Game':'Practice';
+  return ['Practice','Game','Other'].map(o=>`<option${o===t?' selected':''}>${o}</option>`).join('');
+}
+function kxGameNote(date){const g=gameOn(date);return g?`Game day: ${gameLabel(g)}`:'';}
+function kxDateChanged(){
+  const d=document.getElementById('kx-date')?.value, t=document.getElementById('kx-type'), n=document.getElementById('kx-game-note');
+  if(t) t.value=gameOn(d)?'Game':(t.value==='Game'?'Practice':t.value);
+  if(n) n.textContent=kxGameNote(d);
+}
+
 function isKinexonHockeyHeader(row){
   return Array.isArray(row)&&row.some(h=>/hockey load/i.test(String(h||'')));
 }
@@ -1507,8 +1520,8 @@ function processKinexonHockeyRows(rows, fileName){
     (nameInfo?`<div class="ok">Name variants resolved: ${nameInfo}</div>`:'');
   document.getElementById('csv-msgs').innerHTML=
     `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:0 0 10px;padding:10px 12px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);font-size:10px;font-family:var(--fm);color:var(--tan);">`+
-      `<label>SESSION DATE <input type="date" id="kx-date" value="${defaultDate}" style="${inp}"></label>`+
-      `<label>TYPE <select id="kx-type" style="${inp}"><option>Practice</option><option>Game</option><option>Other</option></select></label>`+
+      `<label>SESSION DATE <input type="date" id="kx-date" value="${defaultDate}" data-onchange="kxDateChanged()" style="${inp}"></label>`+
+      `<label>TYPE <select id="kx-type" style="${inp}">${kxTypeOptions(defaultDate)}</select></label><span id="kx-game-note" style="color:#F472B6;">${kxGameNote(defaultDate)}</span>`+
       `<label>IF A PLAYER ALREADY HAS KINEXON DATA THAT DAY <select id="kx-mode" style="${inp}"><option value="replace">Replace it (re-importing this session)</option><option value="add">Add to it (a second session that day)</option></select></label>`+
     `</div>`+
     (fileDate?'':`<div class="warn">This export has no date. Check the session date above before saving.</div>`)+
@@ -1587,8 +1600,8 @@ function processKinexonDrillRows(rows, fileName){
   document.getElementById('col-map-tbl').innerHTML=`<div class="ok">Kinexon drill (phase) export detected · metrics: ${metrics.join(', ')}</div>`;
   document.getElementById('csv-msgs').innerHTML=
     `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:0 0 10px;padding:10px 12px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);font-size:10px;font-family:var(--fm);color:var(--tan);">`+
-      `<label>SESSION DATE <input type="date" id="kx-date" value="${defaultDate}" style="${inp}"></label>`+
-      `<label>TYPE <select id="kx-type" style="${inp}"><option>Practice</option><option>Game</option><option>Other</option></select></label>`+
+      `<label>SESSION DATE <input type="date" id="kx-date" value="${defaultDate}" data-onchange="kxDateChanged()" style="${inp}"></label>`+
+      `<label>TYPE <select id="kx-type" style="${inp}">${kxTypeOptions(defaultDate)}</select></label><span id="kx-game-note" style="color:#F472B6;">${kxGameNote(defaultDate)}</span>`+
       `<label>IF THAT DAY ALREADY HAS DRILLS <select id="kx-mode" style="${inp}"><option value="replace">Replace them (re-importing this session)</option><option value="add">Add these (a second session that day)</option></select></label>`+
     `</div>`+
     (fileDate?'':`<div class="warn">This export has no date. Check the session date above before saving.</div>`)+
@@ -2754,6 +2767,8 @@ return Object.defineProperties({}, {
   processKinexonDrillRows: {enumerable:true, configurable:true, get:()=>processKinexonDrillRows},
   isKinexonDrillHeader: {enumerable:true, configurable:true, get:()=>isKinexonDrillHeader},
   kxDrillMetricKey: {enumerable:true, configurable:true, get:()=>kxDrillMetricKey},
+  kxDateChanged: {enumerable:true, configurable:true, get:()=>kxDateChanged},
+  kxTypeOptions: {enumerable:true, configurable:true, get:()=>kxTypeOptions},
   processRows: {enumerable:true, configurable:true, get:()=>processRows},
   TB_EX_MAP: {enumerable:true, configurable:true, get:()=>TB_EX_MAP},
   TB_LOWER_IS_BETTER: {enumerable:true, configurable:true, get:()=>TB_LOWER_IS_BETTER},

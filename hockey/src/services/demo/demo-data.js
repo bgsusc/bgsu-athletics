@@ -1,6 +1,7 @@
 // 100% synthetic Hockey demo dataset. No real athlete, name, or measurement is
 // used. Values are generated from a fixed seed inside the sport's own norm
 // ranges, with dates relative to "today" so the recency windows stay populated.
+import {gameOn} from '../../schedule.js';
 import {DEMO_AVATAR} from './demo-avatar.js';
 function prng(seed){let t=seed>>>0;return()=>{t+=0x6D2B79F5;let r=Math.imul(t^t>>>15,1|t);r^=r+Math.imul(r^r>>>7,61|r);return((r^r>>>14)>>>0)/4294967296;};}
 const iso=(today,daysAgo)=>new Date(today.getTime()-daysAgo*86400000).toISOString().slice(0,10);
@@ -91,19 +92,19 @@ export function buildDemoTables(today=new Date()) {
     if(!NO_TESTING.has(i)){
       for(let d=0;d<42;d++){
         const date=iso(today,d), dow=new Date(date+'T12:00:00Z').getUTCDay();
-        if(dow===0||(dow===3&&d>7)) continue;                 // Sundays off; Wednesdays off except this week
+        if(!gameOn(date)&&(dow===0||(dow===3&&d>7))) continue; // Sundays off; Wednesdays off except this week
         if(i%7===3&&d%9===4) continue;                        // an occasional missed day
-        const game=dow===5||dow===6;
+        const game=!!gameOn(date);                            // demo games fall on the real schedule's dates
         const g=pos==='G';
-        const heavy=d<7?1.3+(i%4)*0.14:1;                    // last week ramps up
-        const load=(game?(g?150:215):(g?120:175))*heavy*(0.8+rnd()*0.4)*(0.85+q0*0.3);
+        const heavy=d<7&&!game?1.3+(i%4)*0.14:1;              // last week's practices ramp up
+        const load=(game?(g?380:480):(g?120:175))*heavy*(0.8+rnd()*0.4)*(0.85+q0*0.3);
         const glide=(game?44:52)*(0.85+rnd()*0.3);
         sessions.push({id:sid++,athlete_id:i+1,athlete_name:name,test_date:date,   // one row per player per day, as in the live table
           kinexon_session_type:game?'Game':'Practice',
           kinexon_load:+load.toFixed(2),
           kinexon_load_per_min:+(load/(game?300:260)).toFixed(2),
-          kinexon_exertions:g?Math.floor(rnd()*2):Math.round((game?9:6)*heavy*(0.5+rnd())),
-          kinexon_skating_min:+((g?5:10)*heavy*(0.8+rnd()*0.4)*(game?1.25:1)).toFixed(2),
+          kinexon_exertions:g?Math.floor(rnd()*2):Math.round((game?28:6)*heavy*(0.5+rnd())),
+          kinexon_skating_min:+((g?5:10)*heavy*(0.8+rnd()*0.4)*(game?2.7:1)).toFixed(2),
           kinexon_gliding_min:+glide.toFixed(2),
           kinexon_down_on_pads:g?Math.round((game?55:160)*(0.85+rnd()*0.3)):0});
       }
