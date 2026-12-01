@@ -113,21 +113,39 @@ test('kinexon: demo data has recent Kinexon sessions for every tested player, wi
   const kx=t.test_sessions.filter(s=>s.kinexon_load!=null);
   const fb=t.test_sessions.filter(s=>s.trimp_total!=null);
   assert.ok(kx.length>200);
-  assert.ok(kx.every(s=>s.kinexon_load>0&&s.kinexon_load<600&&s.kinexon_load_per_min>0&&s.kinexon_load_per_min<2));
+  assert.ok(kx.every(s=>s.kinexon_load>0&&s.kinexon_load<900&&s.kinexon_load_per_min>0&&s.kinexon_load_per_min<3));
   const newestFb=fb.map(s=>s.test_date).sort().at(-1), oldestKx=kx.map(s=>s.test_date).sort()[0];
   assert.ok(newestFb<oldestKx,'Firstbeat history ends before Kinexon starts');
   assert.ok(new Set(kx.map(s=>s.kinexon_session_type)).has('Game'));
 });
 
-test('kinexon: 14-day calendar bands are green below, yellow inside and red above each range',async()=>{
+test('kinexon: 14-day calendar uses practice and game bands; game days come from the schedule',async()=>{
   const {createModule}=await import('../src/features/workload/workload.js');
   const m=createModule({document:{},window:{},api:{}});
   const G='rgba(74,222,128,0.75)',Y='rgba(252,211,77,0.75)',R='rgba(248,113,113,0.75)';
-  const {load,exertions,skating}=m.KX_CAL_BANDS;
-  assert.deepEqual([170,180,250,251].map(v=>m.kxBandColor(v,load.lo,load.hi)),[G,Y,Y,R]);
-  assert.deepEqual([4,5,10,11].map(v=>m.kxBandColor(v,exertions.lo,exertions.hi)),[G,Y,Y,R]);
-  assert.deepEqual([8.5,9,13,13.5].map(v=>m.kxBandColor(v,skating.lo,skating.hi)),[G,Y,Y,R]);
+  const P=m.KX_CAL_BANDS.Practice, GM=m.KX_CAL_BANDS.Game;
+  assert.deepEqual([190,200,280,281].map(v=>m.kxBandColor(v,...P.load)),[G,Y,Y,R]);
+  assert.deepEqual([440,450,550,560].map(v=>m.kxBandColor(v,...GM.load)),[G,Y,Y,R]);
+  assert.deepEqual([5,6,12,13].map(v=>m.kxBandColor(v,...P.exertions)),[G,Y,Y,R]);
+  assert.deepEqual([23,24,30,31].map(v=>m.kxBandColor(v,...GM.skating)),[G,Y,Y,R]);
   assert.equal(m.kxBandColor(null,1,2),'var(--bg3)','no data stays neutral');
+  // A typical game (load 527) is yellow against game bands, not red as it was on the old single scale.
+  assert.equal(m.kxBandColor(527,...GM.load),Y);
+  assert.equal(m.kxDayType('2026-11-27',[{kinexon_session_type:'Practice'}]),'Game','scheduled game wins over a mislabelled import');
+  assert.equal(m.kxDayType('2026-11-28',[{kinexon_session_type:'Practice'}]),'Practice');
+  assert.equal(m.kxDayType('2026-11-30',[{kinexon_session_type:'Game'}]),'Game','an import saved as Game counts too');
+});
+
+test('kinexon: the game schedule knows game days and labels them; the importer pre-selects Game',async()=>{
+  const {GAMES,gameOn,gameLabel}=await import('../src/schedule.js');
+  assert.ok(GAMES.length>=40);
+  assert.ok(GAMES.every(g=>/^\d{4}-\d{2}-\d{2}$/.test(g.date)&&['Home','Away','Neutral'].includes(g.at)));
+  assert.equal(gameLabel(gameOn('2026-11-27')),'vs Maryville');
+  assert.equal(gameLabel(gameOn('2026-11-24')),'@ Notre Dame');
+  assert.equal(gameOn('2026-11-28'),null);
+  const {api}=services();
+  assert.match(api.kxTypeOptions('2026-11-27'),/<option selected>Game<\/option>/);
+  assert.match(api.kxTypeOptions('2026-11-26'),/<option selected>Practice<\/option>/);
 });
 
 // Same layout as Kinexon's drill (phase) export: metric blocks separated by blank rows.
@@ -194,4 +212,11 @@ test('kinexon: demo data has goalie Down on Pads and a drill breakdown per recen
   assert.ok(t.kinexon_drills.length>100);
   assert.ok(t.kinexon_drills.every(r=>r.min_value<=r.avg_value&&r.avg_value<=r.max_value));
   assert.ok(new Set(t.kinexon_drills.map(r=>r.metric)).size===6);
+});
+
+test('kinexon: the default session date is the LOCAL date, not tomorrow in UTC',()=>{
+  const {api}=services();
+  // 9:59 p.m. on Nov 27 local time: the UTC date is already Nov 28 in Ohio.
+  const evening=new Date(2026,10,27,21,59);
+  assert.equal(api.kxLocalToday(evening),'2026-11-27');
 });
