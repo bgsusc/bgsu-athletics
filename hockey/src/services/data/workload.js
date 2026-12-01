@@ -56,7 +56,7 @@ function getKinexonSessionForAthlete(athlete){
 // Kinexon numbers live in the kinexon_* columns of test_sessions (one row per
 // athlete per day). NOTE: getKinexonSessions() above is the FIRSTBEAT history
 // (its name predates the switch); everything below is real Kinexon data.
-const KX_FIELDS=['kinexon_load','kinexon_exertions','kinexon_skating_min','kinexon_gliding_min'];
+const KX_FIELDS=['kinexon_load','kinexon_exertions','kinexon_skating_min','kinexon_gliding_min','kinexon_down_on_pads'];
 
 // Kinexon days per athlete: {normName: [{test_date, kinexon_*...}, ...newest first]}.
 // Two rows for the same athlete and day are added together.

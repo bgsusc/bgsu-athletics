@@ -125,3 +125,11 @@ unchanged (note: `getKinexonSessions()` is historically named but returns FIRSTB
 - Tests: `tests/kinexon.test.js` (synthetic players only; part of the CI subset).
 - The workload page differs from originals/hockey.html by design, so the local
   reference browser comparison for workload no longer matches the original.
+
+### Kinexon drills, Down on Pads, skating vs gliding (2026-12-01)
+- Player summary may include "Down on Pads" (goalies) → `test_sessions.kinexon_down_on_pads`.
+- Drill (phase) export (`Metric;Phase type;Num. phases;Observations;Min.;Average;Max.`) is
+  auto-detected on the Kinexon tab → table `kinexon_drills` (one row per date × drill × metric,
+  team min/avg/max). Replace or Add per day. See `supabase/002_kinexon_drills.sql`.
+- File names like `prac12.1.csv` pre-fill the date (month.day; a date >1 month ahead = last year).
+- Workload page: Skating vs Gliding per skater, Goalies — Down on Pads, Drill Breakdown card.

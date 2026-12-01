@@ -53,6 +53,8 @@ Time to Takeoff (ms). Additional athlete info (Position, Year) can be added.`,
   kxhockey:`Kinexon Export — player summary for ONE session (semicolon-delimited CSV or .xlsx).
 Columns: Name, Number, Accumulated Hockey Load, Hockey Load / min, Hockey Exertions,
 Time Skating, Time Gliding (hh:mm:ss). The "Ø All players" average row is skipped.
+Also accepts the drill (phase) export (Metric; Phase type; Min.; Average; Max.) for the
+team breakdown per drill, and the Down on Pads column for goalies.
 The export has no date column: pick the session date and type in the preview before saving.
 Players are matched to the roster; anyone not on the roster is listed and skipped.`,
   kinexon:`Firstbeat Sports Export — tab-delimited session file, one row per athlete/session.
@@ -199,7 +201,7 @@ function commitSmartMatch(){
   // directly to test_sessions and are matched to the roster by name automatically —
   // there's no separate "smart match" step for these, so route straight to the
   // same save path as the other commit buttons rather than doing nothing.
-  if(processRows._isSessionImport||processRows._isKinexonImport||processRows._isKinexonHockeyImport||processRows._isApproachVertImport){
+  if(processRows._isSessionImport||processRows._isKinexonImport||processRows._isKinexonHockeyImport||processRows._isKinexonDrillImport||processRows._isApproachVertImport){
     commitCSV(false);
     return;
   }
@@ -397,6 +399,9 @@ function readFile(f){
           processSingleTestRows(rows, sheetName, f.name);
         } else if(importSrc==='longterm'){
           processLongTermRows(rows, sheetName, f.name);
+        } else if(isKinexonDrillHeader(rows[0])){
+          if(importSrc!=='kxhockey') setSrc('kxhockey');
+          processKinexonDrillRows(rows, f.name);
         } else if(isKinexonHockeyHeader(rows[0])||importSrc==='kxhockey'){
           if(importSrc!=='kxhockey') setSrc('kxhockey');
           processKinexonHockeyRows(rows, f.name);
@@ -431,6 +436,13 @@ function readFile(f){
       return;
     }
 
+    // Kinexon drill (phase) export: "Metric;Phase type;..." header.
+    if(/^"?metric"?\s*[;,\t]/i.test(firstLine)&&/phase/i.test(firstLine)){
+      if(importSrc!=='kxhockey') setSrc('kxhockey');
+      readFile._lastName=f.name;
+      processKinexonDrillRows(splitDelimited(txt), f.name);
+      return;
+    }
     // Kinexon player-summary export ("Accumulated Hockey Load" header): its own handler.
     if(importSrc==='kxhockey'||/hockey load/i.test(firstLine)){
       if(importSrc!=='kxhockey') setSrc('kxhockey');
@@ -1390,6 +1402,16 @@ function kxDateFromFileName(name){
   if(m) return `${m[1]}-${m[2]}-${m[3]}`;
   m=s.match(/(?:^|[^\d])(\d{2})(\d{2})(\d{2})(?=_|[^\d]|$)/);
   if(m&&+m[2]>=1&&+m[2]<=12&&+m[3]>=1&&+m[3]<=31) return `20${m[1]}-${m[2]}-${m[3]}`;
+  // "prac12.1.csv" / "prac2_12.1.csv": month.day of the current season (a date more than
+  // a month ahead of today is taken as last year's).
+  m=s.match(/(?:^|[^\d])(\d{1,2})\.(\d{1,2})(?=[^\d]|$)/);
+  if(m&&+m[1]>=1&&+m[1]<=12&&+m[2]>=1&&+m[2]<=31){
+    const now=kxDateFromFileName._today?new Date(kxDateFromFileName._today+'T12:00:00Z'):new Date();
+    let y=now.getUTCFullYear();
+    const iso=yr=>`${yr}-${String(m[1]).padStart(2,'0')}-${String(m[2]).padStart(2,'0')}`;
+    if(new Date(iso(y)+'T12:00:00Z')-now>31*86400000) y--;
+    return iso(y);
+  }
   return null;
 }
 
@@ -1407,6 +1429,7 @@ function parseKinexonHockey(rows){
     exertions: col(h=>h.includes('exertion')),
     skating:   col(h=>h.includes('skating')),
     gliding:   col(h=>h.includes('gliding')),
+    pads:      col(h=>h.includes('down on pads')||h==='pads'),
     date:      col(h=>h==='date'||h==='session date'||h==='start date'),
   };
   if(ci.name<0||ci.load<0) return {entries:[],skipped:0,error:'Kinexon format not recognised: expected "Name" and "Accumulated Hockey Load" columns.'};
@@ -1427,6 +1450,7 @@ function parseKinexonHockey(rows){
       kinexon_exertions: ci.exertions>=0?kxNum(r[ci.exertions]):null,
       kinexon_skating_min: ci.skating>=0?kxMinutes(r[ci.skating]):null,
       kinexon_gliding_min: ci.gliding>=0?kxMinutes(r[ci.gliding]):null,
+      kinexon_down_on_pads: ci.pads>=0?kxNum(r[ci.pads]):null,
     });
   }
   if(!entries.length) return {entries:[],skipped,error:'No player rows with an Accumulated Hockey Load were found.'};
@@ -1443,6 +1467,7 @@ function addKinexonSessions(a,b){
   const out={...b,
     kinexon_load:sum('kinexon_load'), kinexon_exertions:sum('kinexon_exertions'),
     kinexon_skating_min:sum('kinexon_skating_min'), kinexon_gliding_min:sum('kinexon_gliding_min'),
+    kinexon_down_on_pads:sum('kinexon_down_on_pads'),
   };
   out.kinexon_load_per_min=(da!=null&&db!=null&&da+db>0)
     ? parseFloat((out.kinexon_load/(da+db)).toFixed(2))
@@ -1466,6 +1491,7 @@ function processKinexonHockeyRows(rows, fileName){
   parsedData=matched;
   processRows._isKinexonHockeyImport=true;
   processRows._kxData=matched;
+  processRows._isKinexonDrillImport=false;processRows._kxDrillData=null;
   processRows._kxUnmatched=unmatched;
   const fileDate=entries.find(e=>e.date)?.date||kxDateFromFileName(fileName||readFile._lastName);
   const defaultDate=fileDate||new Date().toISOString().slice(0,10);
@@ -1489,19 +1515,97 @@ function processKinexonHockeyRows(rows, fileName){
     (unmatched.length?`<div class="warn">${unmatched.length} not on the roster and will be skipped (add them in Roster Setup, then re-import): ${unmatched.map(e=>e.name).join(', ')}</div>`:'');
   const mmss=v=>{if(v==null)return '—';const t=Math.round(v*60);return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;};
   document.getElementById('csv-data-prev').innerHTML=`
-    <table class="prev-tbl"><thead><tr><th>Player</th><th>Load</th><th>Load/min</th><th>Exertions</th><th>Skating</th><th>Gliding</th></tr></thead>
-    <tbody>${matched.slice(0,12).map(e=>`<tr><td>${e.canonicalName}</td><td style="color:var(--orange)">${e.kinexon_load.toFixed(1)}</td><td>${e.kinexon_load_per_min??'—'}</td><td>${e.kinexon_exertions??'—'}</td><td>${mmss(e.kinexon_skating_min)}</td><td>${mmss(e.kinexon_gliding_min)}</td></tr>`).join('')}</tbody></table>
+    <table class="prev-tbl"><thead><tr><th>Player</th><th>Load</th><th>Load/min</th><th>Exertions</th><th>Skating</th><th>Gliding</th><th>Down on Pads</th></tr></thead>
+    <tbody>${matched.slice(0,12).map(e=>`<tr><td>${e.canonicalName}</td><td style="color:var(--orange)">${e.kinexon_load.toFixed(1)}</td><td>${e.kinexon_load_per_min??'—'}</td><td>${e.kinexon_exertions??'—'}</td><td>${mmss(e.kinexon_skating_min)}</td><td>${mmss(e.kinexon_gliding_min)}</td><td>${e.kinexon_down_on_pads||'—'}</td></tr>`).join('')}</tbody></table>
     ${matched.length>12?`<div style="font-size:9px;color:var(--text3);margin-top:6px;">... +${matched.length-12} more</div>`:''}`;
   if(matched.length) setDZState('ready');
   else {setDZState('idle');showMsg('csv-msgs','err','None of the players in this file are on the roster.');}
 }
 
 
+// ── Kinexon drill (phase) export ─────────────────────────────────
+// Team summary per drill for ONE session, one row per metric × drill:
+//   Metric;"Phase type";"Num. phases";Observations;Min.;Average;Max.
+// with blank ";;;;;;" rows between metric blocks. Times are hh:mm:ss (stored as minutes).
+// Saved to kinexon_drills (test_date, drill_order, drill_name, metric, min/avg/max).
+const KX_DRILL_METRICS=[
+  // most specific first: "Accumulated Hockey Load / min" also contains "hockey load"
+  {key:'load_per_min', test:m=>m.includes('hockey load')&&(m.includes('/')||m.includes('min'))},
+  {key:'load',         test:m=>m.includes('hockey load')},
+  {key:'exertions',    test:m=>m.includes('exertion')},
+  {key:'skating_min',  test:m=>m.includes('skating')},
+  {key:'gliding_min',  test:m=>m.includes('gliding')},
+  {key:'down_on_pads', test:m=>m.includes('down on pads')||m.includes('pads')},
+];
+function kxDrillMetricKey(raw){
+  const m=String(raw||'').trim().toLowerCase();
+  const hit=KX_DRILL_METRICS.find(x=>x.test(m));
+  // Unknown metrics are kept under a slug so nothing in the file is silently dropped.
+  return hit?hit.key:m.replace(/\(.*?\)/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+}
+
+function isKinexonDrillHeader(row){
+  const h=(row||[]).map(x=>String(x||'').trim().toLowerCase());
+  return h.includes('metric')&&h.some(x=>x.includes('phase'));
+}
+
+function parseKinexonDrills(rows){
+  if(!rows||rows.length<2) return {rows:[],drills:[],error:'Kinexon drill file appears empty or too short.'};
+  const hl=rows[0].map(h=>String(h||'').trim().toLowerCase().replace(/\.$/,''));
+  const col=(...names)=>hl.findIndex(h=>names.includes(h));
+  const ci={metric:col('metric'),drill:hl.findIndex(h=>h.includes('phase')&&!h.includes('num')),phases:col('num. phases','num phases','phases'),
+    obs:col('observations'),min:col('min'),avg:col('average','avg','mean'),max:col('max')};
+  if(ci.metric<0||ci.drill<0||ci.avg<0) return {rows:[],drills:[],error:'Kinexon drill format not recognised: expected Metric, Phase type and Average columns.'};
+  const order=[],out=[];
+  for(const r of rows.slice(1)){
+    const metricRaw=String(r[ci.metric]??'').trim(), drill=String(r[ci.drill]??'').replace(/\s+/g,' ').trim();
+    if(!metricRaw||!drill) continue;                 // blank separator rows
+    const metric=kxDrillMetricKey(metricRaw);
+    const isTime=/skating|gliding|time/i.test(metricRaw);
+    const val=v=>{const t=String(v??'').trim();if(!t||t==='-')return null;return (isTime||t.includes(':'))?kxMinutes(t):kxNum(t);};
+    if(!order.includes(drill)) order.push(drill);
+    out.push({drill_order:order.indexOf(drill)+1,drill_name:drill,metric,
+      num_phases:ci.phases>=0?kxNum(r[ci.phases]):null,observations:ci.obs>=0?kxNum(r[ci.obs]):null,
+      min_value:ci.min>=0?val(r[ci.min]):null,avg_value:val(r[ci.avg]),max_value:ci.max>=0?val(r[ci.max]):null});
+  }
+  if(!out.length) return {rows:[],drills:[],error:'No drill rows found in the Kinexon drill file.'};
+  return {rows:out,drills:order,error:null};
+}
+
+function processKinexonDrillRows(rows, fileName){
+  const {rows:drillRows,drills,error}=parseKinexonDrills(rows);
+  if(error){setDZState('idle');showMsg('csv-msgs','err',error);return;}
+  parsedData=drillRows;
+  processRows._isKinexonHockeyImport=false;processRows._kxData=null;
+  processRows._isKinexonDrillImport=true;processRows._kxDrillData=drillRows;
+  const fileDate=kxDateFromFileName(fileName||readFile._lastName);
+  const defaultDate=fileDate||new Date().toISOString().slice(0,10);
+  const metrics=[...new Set(drillRows.map(r=>r.metric))];
+  document.getElementById('dz-file-name').textContent='✓ '+(fileName||readFile._lastName||'kinexon-drills.csv')+' (Kinexon drill breakdown)';
+  document.getElementById('dz-athlete-count').textContent=`${drills.length} drills · ${metrics.length} metrics · team min / average / max`;
+  const inp='background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:5px 8px;color:var(--text);font-family:var(--fm);font-size:11px;color-scheme:dark;';
+  document.getElementById('col-map-tbl').innerHTML=`<div class="ok">Kinexon drill (phase) export detected · metrics: ${metrics.join(', ')}</div>`;
+  document.getElementById('csv-msgs').innerHTML=
+    `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:0 0 10px;padding:10px 12px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);font-size:10px;font-family:var(--fm);color:var(--tan);">`+
+      `<label>SESSION DATE <input type="date" id="kx-date" value="${defaultDate}" style="${inp}"></label>`+
+      `<label>TYPE <select id="kx-type" style="${inp}"><option>Practice</option><option>Game</option><option>Other</option></select></label>`+
+      `<label>IF THAT DAY ALREADY HAS DRILLS <select id="kx-mode" style="${inp}"><option value="replace">Replace them (re-importing this session)</option><option value="add">Add these (a second session that day)</option></select></label>`+
+    `</div>`+
+    (fileDate?'':`<div class="warn">This export has no date. Check the session date above before saving.</div>`)+
+    `<div class="ok" style="font-size:10px;">Tip: import the player summary for the same session with the same date, so drills and players line up on the Workload page.</div>`;
+  const get=(d,m)=>drillRows.find(r=>r.drill_name===d&&r.metric===m);
+  const f=(r,dp=1)=>r&&r.avg_value!=null?Number(r.avg_value).toFixed(dp):'—';
+  document.getElementById('csv-data-prev').innerHTML=`
+    <table class="prev-tbl"><thead><tr><th>Drill</th><th>Load (avg)</th><th>Load/min</th><th>Exertions</th><th>Skating (min)</th><th>Gliding (min)</th><th>Down on Pads</th></tr></thead>
+    <tbody>${drills.map(d=>`<tr><td>${d}</td><td style="color:var(--orange)">${f(get(d,'load'))}</td><td>${f(get(d,'load_per_min'),2)}</td><td>${f(get(d,'exertions'))}</td><td>${f(get(d,'skating_min'))}</td><td>${f(get(d,'gliding_min'))}</td><td>${f(get(d,'down_on_pads'))}</td></tr>`).join('')}</tbody></table>`;
+  setDZState('ready');
+}
+
 // ── Row Dispatcher ──────────────────────────────────────────────
 // Reference: originals/hockey.html:4951
 function processRows(rows, src, titleRowDate){
   if(src==='approachvert'){processApproachVertRows(rows, titleRowDate);return;}
-  if(src==='kxhockey'){processKinexonHockeyRows(rows, '');return;}
+  if(src==='kxhockey'){if(isKinexonDrillHeader(rows[0]))processKinexonDrillRows(rows,'');else processKinexonHockeyRows(rows, '');return;}
   if(src==='kinexon'){processKinexonRows(rows);return;}
   if(src==='teambuildr'){
     // Comparison report: first row already has real headers (Name, Exercise, Date, Max, Unit...)
@@ -2104,6 +2208,42 @@ async function commitCSV(replace){
     return;
   }
 
+  // Kinexon drill (phase) breakdown: team min / avg / max per drill and metric for one session.
+  if(processRows._isKinexonDrillImport&&parsedData&&parsedData===processRows._kxDrillData){
+    if(kinexonCommitLock){context.api.toast('Import already in progress — please wait.');return;}
+    const date=document.getElementById('kx-date')?.value;
+    if(!context.api.isValidTestDate(date)){showMsg('csv-msgs','err','Pick a valid session date before saving.');return;}
+    const type=document.getElementById('kx-type')?.value||'Practice';
+    const mode=document.getElementById('kx-mode')?.value||'replace';
+    if(!context.api.sb||!context.api.currentUser){context.api.toast('⚠ Sign in to save sessions');return;}
+    kinexonCommitLock=true;
+    let error=null, offset=0;
+    try{
+      if(mode==='replace'){
+        const del=await context.api.sb.from('kinexon_drills').delete().eq('test_date',date);
+        if(del.error) throw del.error;
+      } else {
+        const {data,error:e}=await context.api.sb.from('kinexon_drills').select('drill_order').eq('test_date',date);
+        if(e) throw e;
+        offset=Math.max(0,...(data||[]).map(r=>r.drill_order||0));
+      }
+      const rows=parsedData.map(r=>({...r,drill_order:r.drill_order+offset,test_date:date,session_type:type,source_file:readFile._lastName||null,created_by:context.api.currentUser.email}));
+      for(let i=0;i<rows.length;i+=200){
+        const ins=await context.api.sb.from('kinexon_drills').insert(rows.slice(i,i+200));
+        if(ins.error) throw ins.error;
+      }
+    }catch(e){error=e.message||String(e);}
+    finally{kinexonCommitLock=false;}
+    if(error){showMsg('csv-msgs','err','Could not save the drill breakdown: '+error);return;}
+    const drillCount=new Set(parsedData.map(r=>r.drill_name)).size;
+    parsedData=null;processRows._isKinexonDrillImport=false;processRows._kxDrillData=null;
+    closeImport();
+    await context.api.loadKinexonDrills();
+    context.api.toast(`✓ ${drillCount} Kinexon drills saved for ${context.api.fmtDate(date)||date}`,7000);
+    context.navigate('workload');
+    return;
+  }
+
   // Kinexon player-summary import (hockey load): one session, date/type picked in the preview.
   if(processRows._isKinexonHockeyImport&&parsedData&&parsedData===processRows._kxData){
     if(kinexonCommitLock){context.api.toast('Import already in progress — please wait.');return;}
@@ -2113,7 +2253,7 @@ async function commitCSV(replace){
     const mode=document.getElementById('kx-mode')?.value||'replace';
     if(!context.api.sb||!context.api.currentUser){context.api.toast('⚠ Sign in to save sessions');return;}
     kinexonCommitLock=true;
-    const KX=['kinexon_load','kinexon_load_per_min','kinexon_exertions','kinexon_skating_min','kinexon_gliding_min'];
+    const KX=['kinexon_load','kinexon_load_per_min','kinexon_exertions','kinexon_skating_min','kinexon_gliding_min','kinexon_down_on_pads'];
     let rows=parsedData.map(e=>({athlete_name:e.canonicalName,test_date:date,kinexon_session_type:type,...Object.fromEntries(KX.map(k=>[k,e[k]??null]))}));
     if(mode==='add'){
       // A second session that day: add this file to what is already saved for each player.
@@ -2437,7 +2577,7 @@ function commitPaste(replace){
   if(!parsedData||!parsedData.length){
     showMsg('paste-msgs','err','No data parsed — click Preview first.');return;
   }
-  if(processRows._isKinexonHockeyImport){showMsg('paste-msgs','err','Kinexon exports are imported from the CSV Upload tab.');return;}
+  if(processRows._isKinexonHockeyImport||processRows._isKinexonDrillImport){showMsg('paste-msgs','err','Kinexon exports are imported from the CSV Upload tab.');return;}
   const fname='paste-'+(new Date().toISOString().slice(0,10))+'.csv';
   const presentKeys=processRows._presentKeys||new Set();
   if(replace){
@@ -2478,6 +2618,7 @@ function parsePaste(){
 function resetCSVUI(){
   parsedData=null;
   processRows._isKinexonHockeyImport=false;processRows._kxData=null;
+  processRows._isKinexonDrillImport=false;processRows._kxDrillData=null;
   readFile._lastName=null;
   setDZState('idle');
   document.getElementById('csv-input').value='';
@@ -2609,6 +2750,10 @@ return Object.defineProperties({}, {
   kxMinutes: {enumerable:true, configurable:true, get:()=>kxMinutes},
   kxDateFromFileName: {enumerable:true, configurable:true, get:()=>kxDateFromFileName},
   addKinexonSessions: {enumerable:true, configurable:true, get:()=>addKinexonSessions},
+  parseKinexonDrills: {enumerable:true, configurable:true, get:()=>parseKinexonDrills},
+  processKinexonDrillRows: {enumerable:true, configurable:true, get:()=>processKinexonDrillRows},
+  isKinexonDrillHeader: {enumerable:true, configurable:true, get:()=>isKinexonDrillHeader},
+  kxDrillMetricKey: {enumerable:true, configurable:true, get:()=>kxDrillMetricKey},
   processRows: {enumerable:true, configurable:true, get:()=>processRows},
   TB_EX_MAP: {enumerable:true, configurable:true, get:()=>TB_EX_MAP},
   TB_LOWER_IS_BETTER: {enumerable:true, configurable:true, get:()=>TB_LOWER_IS_BETTER},

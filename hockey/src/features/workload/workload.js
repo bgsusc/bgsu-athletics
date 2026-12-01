@@ -26,7 +26,7 @@ let wlFocusAthlete=null;
 // Reference: originals/hockey.html:2846
 function initWL(){
   const signal=context.signal;
-  return Promise.all([context.api.loadAllSessions(), context.api.loadAllSessionDrills()]).then(()=>{
+  return Promise.all([context.api.loadAllSessions(), context.api.loadAllSessionDrills(), context.api.loadKinexonDrills()]).then(()=>{
     if(signal?.aborted)return;
     console.log('WL: SESSIONS loaded, count=', context.api.SESSIONS.length, 'firstbeat=', Object.keys(context.api.getKinexonSessions()).length, 'drills=', context.api.SESSION_DRILLS.length);
     renderKX();
@@ -627,7 +627,7 @@ function renderKX(){
     athSel.innerHTML='<option value="">Team average</option>'+withData.map(a=>`<option value="${a.id}">${a._canonicalName||a.name} (${a.pos})</option>`).join('');
     if(cur&&withData.some(a=>String(a.id)===cur)) athSel.value=cur;
   }
-  renderKXKpis(); renderKXBoard(); renderKXTrend(); renderKXCalendar();
+  renderKXKpis(); renderKXBoard(); renderKXSkateGlide(); renderKXGoalies(); renderKXDrills(); renderKXTrend(); renderKXCalendar();
 }
 
 function kxSelectedDate(){return document.getElementById('kx-date-sel')?.value||kxDates()[0]||null;}
@@ -660,7 +660,7 @@ function renderKXBoard(){
   const body=document.getElementById('kx-tbody');
   const posEl=document.getElementById('kx-pos');
   if(!rows.length){
-    body.innerHTML=`<tr><td colspan="12" style="text-align:center;padding:24px;color:var(--text3);font-family:var(--fm);">No Kinexon session data. Import a Kinexon export.</td></tr>`;
+    body.innerHTML=`<tr><td colspan="13" style="text-align:center;padding:24px;color:var(--text3);font-family:var(--fm);">No Kinexon session data. Import a Kinexon export.</td></tr>`;
     if(posEl) posEl.innerHTML='';
     return;
   }
@@ -688,11 +688,12 @@ function renderKXBoard(){
       ${td(day.kinexon_load!=null?day.kinexon_load.toFixed(1):null,'var(--orange)')}
       ${td(day.kinexon_load_per_min!=null?Number(day.kinexon_load_per_min).toFixed(2):null)}
       ${td(day.kinexon_exertions!=null?Math.round(day.kinexon_exertions):null,'#F472B6')}
-      ${td(kxMmss(day.kinexon_skating_min),'#60A5FA')}
+      ${td(kxMmss(day.kinexon_skating_min)!=null?`${kxMmss(day.kinexon_skating_min)}${day.kinexon_gliding_min>0?` <span style="font-size:9px;color:var(--text3);">${Math.round(day.kinexon_skating_min/(day.kinexon_skating_min+day.kinexon_gliding_min)*100)}%</span>`:''}`:null,'#60A5FA')}
       ${td(kxMmss(day.kinexon_gliding_min),'var(--text3)')}
       ${td(win.acute!=null?Math.round(win.acute):null)}
       ${td(win.chronic!=null?Math.round(win.chronic):null,'var(--text3)')}
       ${td(acwrCell,z.color)}
+      ${td(a.pos==='G'&&day.kinexon_down_on_pads!=null?Math.round(day.kinexon_down_on_pads):null,'#F472B6')}
     </tr>`;
   }).join('');
 }
@@ -791,7 +792,114 @@ function renderKXCalendar(){
   }).join('');
 }
 
+// Skating vs gliding minutes for every skater (goalies excluded) on the selected session.
+function renderKXSkateGlide(){
+  context.api.kc('kx-sg-chart');
+  const canvas=document.getElementById('kx-sg-chart');
+  if(!canvas) return;
+  const rows=kxRows(kxSelectedDate()).filter(r=>r.day&&r.a.pos!=='G'&&(r.day.kinexon_skating_min!=null||r.day.kinexon_gliding_min!=null))
+    .sort((x,y)=>(y.day.kinexon_skating_min||0)-(x.day.kinexon_skating_min||0));
+  const wrap=document.getElementById('kx-sg-wrap');
+  if(wrap) wrap.style.height=Math.max(160,rows.length*22+50)+'px';
+  const pct=r=>{const s=r.day.kinexon_skating_min||0,g=r.day.kinexon_gliding_min||0;return s+g>0?Math.round(s/(s+g)*100):null;};
+  const lbl=document.getElementById('kx-sg-label');
+  const avgPct=kxAvg(rows.map(pct));
+  if(lbl) lbl.textContent=rows.length?`${rows.length} skaters · team skates ${avgPct!=null?Math.round(avgPct):'—'}% of tracked time`:'no skater data for this session';
+  if(!rows.length) return;
+  context.api.CH['kx-sg-chart']=new Chart(canvas,{
+    type:'bar',
+    data:{labels:rows.map(r=>`${r.a._canonicalName||r.a.name} (${pct(r)??'—'}%)`),datasets:[
+      {label:'Skating',data:rows.map(r=>+(r.day.kinexon_skating_min||0).toFixed(1)),backgroundColor:'rgba(96,165,250,0.85)',borderRadius:2,stack:'t'},
+      {label:'Gliding',data:rows.map(r=>+(r.day.kinexon_gliding_min||0).toFixed(1)),backgroundColor:'rgba(205,160,119,0.35)',borderRadius:2,stack:'t'},
+    ]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,labels:{color:'#BCA898',font:{size:10,family:'Share Tech Mono'},boxWidth:10}},
+      tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${kxMmss(c.parsed.x)} min`}}},
+      scales:{x:{stacked:true,grid:{color:'rgba(254,80,0,0.04)'},ticks:{color:'#6A5646',font:{size:9}},title:{display:true,text:'minutes',color:'#6A5646',font:{size:9}}},
+        y:{stacked:true,grid:{display:false},ticks:{color:'#BCA898',font:{size:10,family:'Share Tech Mono'},autoSkip:false}}}}
+  });
+}
+
+// Goalies: down on pads for the selected session, with load and skating for context.
+function renderKXGoalies(){
+  const el=document.getElementById('kx-goalies');
+  if(!el) return;
+  const rows=kxRows(kxSelectedDate()).filter(r=>r.day&&r.a.pos==='G');
+  if(!rows.length){el.innerHTML=`<div style="padding:16px;text-align:center;color:var(--text3);font-family:var(--fm);font-size:11px;">No goalie data for this session.</div>`;return;}
+  const max=Math.max(1,...rows.map(r=>r.day.kinexon_down_on_pads||0));
+  el.innerHTML=rows.sort((x,y)=>(y.day.kinexon_down_on_pads||0)-(x.day.kinexon_down_on_pads||0)).map(({a,day,days})=>{
+    const pads=day.kinexon_down_on_pads;
+    const prev=kxAvg(days.filter(d=>d.test_date<day.test_date).slice(0,10).map(d=>d.kinexon_down_on_pads));
+    const diff=pads!=null&&prev!=null&&prev>0?Math.round((pads-prev)/prev*100):null;
+    const perMin=pads!=null&&day.kinexon_load>0&&day.kinexon_load_per_min>0?pads/(day.kinexon_load/day.kinexon_load_per_min):null;
+    return `<div style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--border);">
+      ${context.api.ava(a)}
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:500;">${a._canonicalName||a.name}</div>
+        <div style="height:6px;background:var(--bg3);border-radius:3px;margin:5px 0 3px;overflow:hidden;"><div style="height:100%;width:${pads!=null?Math.round(pads/max*100):0}%;background:#F472B6;"></div></div>
+        <div style="font-size:9px;color:var(--text3);font-family:var(--fm);">Load ${day.kinexon_load!=null?day.kinexon_load.toFixed(1):'—'} · Skating ${kxMmss(day.kinexon_skating_min)??'—'}${perMin!=null?` · ${perMin.toFixed(2)} downs/min`:''}${diff!=null?` · ${diff>=0?'+':''}${diff}% vs last ${Math.min(10,days.filter(d=>d.test_date<day.test_date).length)} sessions`:''}</div>
+      </div>
+      <div style="text-align:right;"><div style="font-family:var(--fh);font-size:24px;font-weight:800;color:#F472B6;line-height:1;">${pads??'—'}</div><div style="font-size:8px;color:var(--text3);font-family:var(--fm);">DOWNS</div></div>
+    </div>`;
+  }).join('');
+}
+
+// Drill breakdown: Kinexon's team summary per drill (min / average / max) for the selected date.
+const KX_DRILL_COLS=[
+  {key:'load',label:'Hockey Load',fmt:v=>v.toFixed(1)},
+  {key:'load_per_min',label:'Load / min',fmt:v=>v.toFixed(2)},
+  {key:'exertions',label:'Exertions',fmt:v=>v.toFixed(1)},
+  {key:'skating_min',label:'Skating',fmt:v=>kxMmss(v)},
+  {key:'gliding_min',label:'Gliding',fmt:v=>kxMmss(v)},
+  {key:'down_on_pads',label:'Down on Pads',fmt:v=>v.toFixed(1)},
+];
+function kxDrillsFor(date){
+  const rows=(context.api.KINEXON_DRILLS||[]).filter(r=>r.test_date===date);
+  const names=[...new Map(rows.slice().sort((a,b)=>(a.drill_order||0)-(b.drill_order||0)).map(r=>[r.drill_name,r.drill_order])).keys()];
+  return names.map(n=>({name:n,type:rows.find(r=>r.drill_name===n)?.session_type||null,
+    m:Object.fromEntries(rows.filter(r=>r.drill_name===n).map(r=>[r.metric,r]))}));
+}
+function renderKXDrills(){
+  context.api.kc('kx-drill-chart');
+  const date=kxSelectedDate();
+  const tbl=document.getElementById('kx-drill-table'), canvas=document.getElementById('kx-drill-chart'), lbl=document.getElementById('kx-drill-label');
+  if(!tbl||!canvas) return;
+  const drills=date?kxDrillsFor(date):[];
+  if(!drills.length){
+    if(lbl) lbl.textContent=`No drill breakdown for ${date?context.api.fmtDate(date)||date:'this session'} — import the Kinexon drill (phase) export for that date.`;
+    tbl.innerHTML='';return;
+  }
+  const key=document.getElementById('kx-drill-metric')?.value||'load';
+  const col=KX_DRILL_COLS.find(c=>c.key===key)||KX_DRILL_COLS[0];
+  if(lbl) lbl.textContent=`${col.label}: team average per drill (bar) and lowest–highest player (shaded) · ${context.api.fmtDate(date)||date}`;
+  const has=d=>d.m[key]&&d.m[key].avg_value!=null;
+  context.api.CH['kx-drill-chart']=new Chart(canvas,{
+    type:'bar',
+    data:{labels:drills.map(d=>d.name),datasets:[
+      {label:'Range',data:drills.map(d=>has(d)&&d.m[key].min_value!=null&&d.m[key].max_value!=null?[Number(d.m[key].min_value),Number(d.m[key].max_value)]:null),backgroundColor:'rgba(254,80,0,0.15)',borderColor:'rgba(254,80,0,0.4)',borderWidth:1,grouped:false,barPercentage:0.85,order:2},
+      {label:'Team average',data:drills.map(d=>has(d)?Number(d.m[key].avg_value):null),backgroundColor:'rgba(254,80,0,0.8)',grouped:false,barPercentage:0.45,borderRadius:3,order:1},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>{
+      const r=drills[c.dataIndex].m[key];if(!r) return '';
+      return c.datasetIndex===1?`Average ${col.fmt(Number(r.avg_value))}`:`Range ${r.min_value!=null?col.fmt(Number(r.min_value)):'—'} – ${r.max_value!=null?col.fmt(Number(r.max_value)):'—'}`;}}}},
+      scales:{x:{grid:{display:false},ticks:{color:'#BCA898',font:{size:9,family:'Share Tech Mono'},maxRotation:30,autoSkip:false}},
+        y:{beginAtZero:true,grid:{color:'rgba(254,80,0,0.04)'},ticks:{color:'#6A5646',font:{size:9}}}}}
+  });
+  const cell=(d,c)=>{const r=d.m[c.key];if(!r||r.avg_value==null) return '<td style="padding:5px 8px;text-align:center;color:var(--text3);">—</td>';
+    return `<td style="padding:5px 8px;text-align:center;font-family:var(--fm);"><span style="color:${c.key===key?'var(--orange)':'var(--text)'};font-weight:${c.key===key?700:400};">${c.fmt(Number(r.avg_value))}</span>`+
+      (r.min_value!=null&&r.max_value!=null?`<div style="font-size:9px;color:var(--text3);">${c.fmt(Number(r.min_value))}–${c.fmt(Number(r.max_value))}</div>`:'')+`</td>`;};
+  const cols=KX_DRILL_COLS.filter(c=>drills.some(d=>d.m[c.key]));
+  const obs=d=>Object.values(d.m).find(r=>r.observations!=null)?.observations;
+  tbl.innerHTML=`<table style="width:100%;border-collapse:collapse;font-size:11px;">
+    <thead><tr style="background:var(--orange);color:#fff;"><th style="padding:6px 8px;text-align:left;font-family:var(--fh);font-size:10px;">#</th><th style="padding:6px 8px;text-align:left;font-family:var(--fh);font-size:10px;">Drill</th>${cols.map(c=>`<th style="padding:6px 8px;text-align:center;font-family:var(--fh);font-size:10px;">${c.label}${c.key==='down_on_pads'?' (G)':''}</th>`).join('')}<th style="padding:6px 8px;text-align:center;font-family:var(--fh);font-size:10px;">Players</th></tr></thead>
+    <tbody>${drills.map((d,i)=>`<tr style="border-bottom:1px solid var(--border);"><td style="padding:5px 8px;color:var(--text3);font-family:var(--fm);">${i+1}</td><td style="padding:5px 8px;font-weight:500;">${d.name}</td>${cols.map(c=>cell(d,c)).join('')}<td style="padding:5px 8px;text-align:center;color:var(--text3);font-family:var(--fm);">${obs(d)??'—'}</td></tr>`).join('')}</tbody></table>
+    <div style="font-size:9px;color:var(--text3);font-family:var(--fm);margin-top:6px;">Team average with the lowest–highest player underneath, from Kinexon's drill (phase) export. Down on Pads is the goalies' average.</div>`;
+}
+
 return Object.defineProperties({}, {
+  renderKXSkateGlide: {enumerable:true, configurable:true, get:()=>renderKXSkateGlide},
+  renderKXGoalies: {enumerable:true, configurable:true, get:()=>renderKXGoalies},
+  renderKXDrills: {enumerable:true, configurable:true, get:()=>renderKXDrills},
+  kxDrillsFor: {enumerable:true, configurable:true, get:()=>kxDrillsFor},
   renderKXCalendar: {enumerable:true, configurable:true, get:()=>renderKXCalendar},
   KX_CAL_BANDS: {enumerable:true, configurable:true, get:()=>KX_CAL_BANDS},
   kxBandColor: {enumerable:true, configurable:true, get:()=>kxBandColor},

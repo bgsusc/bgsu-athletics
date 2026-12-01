@@ -71,6 +71,21 @@ async function loadAllSessionDrills(){
 }
 
 
+// Kinexon per-drill (phase) team summaries: one row per date × drill × metric with the
+// team min / average / max (table kinexon_drills, hockey/supabase/002_kinexon_drills.sql).
+let KINEXON_DRILLS=[];
+async function loadKinexonDrills(){
+  if(!context.api.sb||!context.api.currentUser) return;
+  try{
+    const {data, error} = await fetchAllRows('kinexon_drills','test_date',false);
+    if(error) throw error;
+    KINEXON_DRILLS = data||[];
+  } catch(e){
+    console.warn('Load kinexon_drills failed:',e.message||e);
+    KINEXON_DRILLS = [];
+  }
+}
+
 // Reference: originals/hockey.html:6121
 let KPI_HISTORY=[];
 
@@ -131,6 +146,8 @@ return Object.defineProperties({}, {
   loadAllSessions: {enumerable:true, configurable:true, get:()=>loadAllSessions},
   SESSION_DRILLS: {enumerable:true, configurable:true, get:()=>SESSION_DRILLS, set:value=>{SESSION_DRILLS=value;}},
   loadAllSessionDrills: {enumerable:true, configurable:true, get:()=>loadAllSessionDrills},
+  KINEXON_DRILLS: {enumerable:true, configurable:true, get:()=>KINEXON_DRILLS, set:value=>{KINEXON_DRILLS=value;}},
+  loadKinexonDrills: {enumerable:true, configurable:true, get:()=>loadKinexonDrills},
   KPI_HISTORY: {enumerable:true, configurable:true, get:()=>KPI_HISTORY, set:value=>{KPI_HISTORY=value;}},
   loadKpiHistory: {enumerable:true, configurable:true, get:()=>loadKpiHistory},
   logKpiHistory: {enumerable:true, configurable:true, get:()=>logKpiHistory},
