@@ -35,3 +35,19 @@ test('regression: sessions saved under a short form are linked to the roster pla
   assert.equal(saved[0].athlete_name,'Matthew Testcase');
   assert.equal(saved[0].athlete_id,10,'linked to the roster athlete');
 });
+
+test('regression: the Readiness Hub date list counts each player once and leaves out archived (former) players',async()=>{
+  const {createModule}=await import('../src/features/readiness/readiness.js');
+  const c=services();
+  c.api.ATHLETES=[
+    {id:1,name:'Matthew Testcase',_canonicalName:'Matthew Testcase',pos:'F'},
+    {id:2,name:'Active Player',_canonicalName:'Active Player',pos:'D'},
+    {id:3,name:'Former Player',_canonicalName:'Former Player',pos:'F',_archived:true},
+  ];
+  const v={jump_height:16,peak_power:3000,rsi_mod:0.5,takeoff_velocity:2.7,conc_impulse:220};
+  c.api.SESSIONS=['Matthew Testcase','Matt Testcase','Active Player','Former Player'].map((n,i)=>({id:i,athlete_name:n,test_date:'2026-12-02',...v}));
+  const mod=createModule(c);
+  mod.populateReadinessDates();
+  const html=c.document.getElementById('readiness-date').innerHTML;
+  assert.match(html,/· 2 tested/,'Matt/Matthew counted once; the archived player is not counted');
+});
