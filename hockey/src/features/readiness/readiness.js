@@ -23,8 +23,17 @@ function populateReadinessDates(){
   const sel=document.getElementById('readiness-date');
   if(!sel) return [];
   const byDate={};
+  // Count each player once (name variants resolve to the roster player) and skip former players.
+  const who=new Map();
+  const keyFor=raw=>{
+    if(who.has(raw)) return who.get(raw);
+    const a=context.api.rosterAthleteFor(raw);
+    const k=(context.api.isFormerPlayer(raw)||(a&&a._archived))?null:(a?'id:'+a.id:context.api.nameKey(raw));
+    who.set(raw,k); return k;
+  };
   context.api.SESSIONS.filter(context.api.isValdSession).filter(s=>context.api.isValidTestDate(s.test_date)).forEach(s=>{
-    (byDate[s.test_date]=byDate[s.test_date]||new Set()).add(context.api.nameKey(s.athlete_name));
+    const k=keyFor(s.athlete_name); if(k==null) return;
+    (byDate[s.test_date]=byDate[s.test_date]||new Set()).add(k);
   });
   const dates=Object.keys(byDate).sort().reverse();
   const fmtD=d=>{const [y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});};
@@ -82,8 +91,9 @@ function renderReadiness(){
   const nameCache=new Map();
   const resolveName=(raw)=>{
     if(nameCache.has(raw)) return nameCache.get(raw);
-    const key=context.api.nameKey(raw);
-    const exact=context.api.ATHLETES.find(a=>context.api.athleteKey(a)===key);
+    // Exact (alias-aware) match, or a unique first-name short form ("Matt" -> "Matthew"):
+    // still never a fuzzy last-name-only match, so different players are never merged.
+    const exact=context.api.rosterAthleteFor(raw);
     const resolved=exact?(exact._canonicalName||exact.name):raw;
     nameCache.set(raw,resolved);
     return resolved;
@@ -103,9 +113,22 @@ function renderReadiness(){
     return [...keep.values()];
   };
 
+  // Former players never appear: anyone ARCHIVED on the roster (Roster Setup) or on the
+  // former-players list is left out of the table, team averages, readiness score and PRs.
+  // Their saved tests are kept; un-archive the player to bring them back.
+  const onTeamCache=new Map();
+  const isOnTeam=s=>{
+    const raw=s.athlete_name;
+    if(onTeamCache.has(raw)) return onTeamCache.get(raw);
+    const a=context.api.rosterAthleteFor(raw);
+    const ok=!context.api.isFormerPlayer(raw)&&!(a&&a._archived);
+    onTeamCache.set(raw,ok);
+    return ok;
+  };
+
   // Sessions today and in the 30-day window
-  const todaySessions=dedupeByAthleteDate(context.api.SESSIONS.filter(s=>s.test_date===date&&isValdRow(s)));
-  const windowSessions=dedupeByAthleteDate(context.api.SESSIONS.filter(s=>s.test_date<=date && s.test_date>date30d&&isValdRow(s)));
+  const todaySessions=dedupeByAthleteDate(context.api.SESSIONS.filter(s=>s.test_date===date&&isValdRow(s)&&isOnTeam(s)));
+  const windowSessions=dedupeByAthleteDate(context.api.SESSIONS.filter(s=>s.test_date<=date && s.test_date>date30d&&isValdRow(s)&&isOnTeam(s)));
 
   // Empty state
   if(!todaySessions.length&&!context.api.SESSIONS.filter(isValdRow).length){

@@ -74,7 +74,7 @@ async function saveTestSessions(sessions, onProgress){
   // Canonicalize names first: "Synthetic Skater"/"Synthetic Skater"/"Synthetic Skater" become the
   // roster spelling, and former players are never saved.
   sessions=sessions.filter(sess=>!context.api.isFormerPlayer(sess.athlete_name)).map(sess=>{
-    const ath=context.api.ATHLETES.find(a=>context.api.athleteKey(a)===context.api.nameKey(sess.athlete_name));
+    const ath=context.api.rosterAthleteFor(sess.athlete_name);   // exact, or a unique short form ("Matt" -> "Matthew")
     return ath?{...sess,athlete_name:ath._canonicalName||ath.name}:sess;
   });
   const bestByKey={};
