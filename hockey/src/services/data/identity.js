@@ -151,6 +151,45 @@ function nameKey(n){
 // Reference: originals/hockey.html:3824
 function athleteKey(a){return nameKey(a._canonicalName||a.name);}
 
+// Common first-name short forms (generic English diminutives: NO athlete names here).
+// A data source that writes "Matt Smith" or "Maxwell Jones" for a roster "Matthew Smith" /
+// "Max Jones" is linked to that player, but ONLY when exactly one roster athlete has the
+// same last name and an equivalent first name, so two different people are never merged.
+const FIRST_NAME_FORMS=[
+  ['matthew','matt','matty'],['maxwell','max','maximilian','maxim','maximus'],['michael','mike','mikey','mick'],
+  ['william','will','bill','billy','liam'],['robert','rob','robbie','bob','bobby'],['james','jim','jimmy','jamie'],
+  ['joseph','joe','joey'],['thomas','tom','tommy'],['christopher','chris'],['nicholas','nick','nicky','nico'],
+  ['daniel','dan','danny'],['benjamin','ben','benny'],['samuel','sam','sammy'],['alexander','alex','xander'],
+  ['andrew','andy','drew'],['anthony','tony'],['jonathan','jon','johnny'],['zachary','zach','zack','zak'],
+  ['jacob','jake'],['joshua','josh'],['nathan','nathaniel','nate'],['timothy','tim','timmy'],['patrick','pat'],
+  ['edward','ed','eddie'],['richard','rich','rick','ricky'],['charles','charlie','chuck'],['gregory','greg'],
+  ['jeffrey','jeff'],['kenneth','ken','kenny'],['ronald','ron','ronnie'],['steven','stephen','steve'],
+  ['theodore','theo'],['frederick','fred','freddie'],['gabriel','gabe'],['cameron','cam'],['dominic','dominik','dom'],
+  ['spencer','spence'],['mitchell','mitch'],['douglas','doug'],['bradley','brad'],['gerald','gerry'],['raymond','ray'],
+];
+const _firstForm=new Map();
+FIRST_NAME_FORMS.forEach(group=>group.forEach(n=>_firstForm.set(n,group[0])));
+const firstNameForm=f=>_firstForm.get(f)||f;
+function splitName(raw){
+  const parts=normName(resolveNickname(raw)).split(' ').filter(Boolean);
+  return parts.length>=2?{first:parts[0],last:parts.slice(1).join(' ')}:null;
+}
+
+// The roster athlete a raw data-source name belongs to: exact (alias-aware) match first,
+// then a unique first-name short-form match ("Matt Soto" -> roster "Matthew Soto").
+function rosterAthleteFor(raw){
+  const key=nameKey(raw);
+  const exact=context.api.ATHLETES.find(a=>athleteKey(a)===key);
+  if(exact) return exact;
+  const n=splitName(raw); if(!n) return null;
+  const form=firstNameForm(n.first);
+  const hits=context.api.ATHLETES.filter(a=>{
+    const m=splitName(a._canonicalName||a.name);
+    return m&&m.last===n.last&&firstNameForm(m.first)===form;
+  });
+  return hits.length===1?hits[0]:null;
+}
+
 // History rows are matched by NAME, not database id (ids were unreliable)
 // Reference: originals/hockey.html:3826
 function histFor(a,metricKey){
@@ -221,6 +260,8 @@ return Object.defineProperties({}, {
   nameSimilarity: {enumerable:true, configurable:true, get:()=>nameSimilarity},
   NICKNAME_ALIASES: {enumerable:true, configurable:true, get:()=>NICKNAME_ALIASES},
   resolveNickname: {enumerable:true, configurable:true, get:()=>resolveNickname},
+  rosterAthleteFor: {enumerable:true, configurable:true, get:()=>rosterAthleteFor},
+  firstNameForm: {enumerable:true, configurable:true, get:()=>firstNameForm},
   FORMER_PLAYERS: {enumerable:true, configurable:true, get:()=>FORMER_PLAYERS},
   isFormerPlayer: {enumerable:true, configurable:true, get:()=>isFormerPlayer},
   _nameKeyMemo: {enumerable:true, configurable:true, get:()=>_nameKeyMemo},

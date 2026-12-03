@@ -82,8 +82,9 @@ function renderReadiness(){
   const nameCache=new Map();
   const resolveName=(raw)=>{
     if(nameCache.has(raw)) return nameCache.get(raw);
-    const key=context.api.nameKey(raw);
-    const exact=context.api.ATHLETES.find(a=>context.api.athleteKey(a)===key);
+    // Exact (alias-aware) match, or a unique first-name short form ("Matt" -> "Matthew"):
+    // still never a fuzzy last-name-only match, so different players are never merged.
+    const exact=context.api.rosterAthleteFor(raw);
     const resolved=exact?(exact._canonicalName||exact.name):raw;
     nameCache.set(raw,resolved);
     return resolved;
