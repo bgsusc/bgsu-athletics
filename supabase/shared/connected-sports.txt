@@ -8,3 +8,11 @@ mens-golf
 womens-golf
 softball
 womens-soccer
+football
+mens-cross-country
+mens-soccer
+womens-cross-country
+gymnastics
+swimming-diving
+womens-tennis
+womens-track-field
