@@ -67,8 +67,14 @@ Browser tests need Chrome/Chromium: set `BGSU_BROWSER`, `HOCKEY_BROWSER` and
 - Supabase (free plan, 2 active projects): Volleyball has its own project; Hockey's project
   also hosts every other sport, each with its own table prefix and photo bucket (see each
   `<sport>/src/sport.config.js` / `supabase/schema.sql`). Who sees which sport is
-  `private.sport_access` in that project (see `supabase/shared/001_sport_access.sql`);
-  manage it only from the SQL Editor with `private.grant_sport` / `private.revoke_sport`. Local dev reads each sport's
+  `private.sport_access` in that project (see `supabase/shared/001_sport_access.sql`).
+  Administrators manage it in the portal's **Access Manager** (`#access`), backed by the
+  admin-only functions in `supabase/shared/005_access_manager.sql` (who is an administrator:
+  `private.admins`; every change is logged in `private.access_log`). Coaches create their own
+  login on the portal (`#signup`) and request sports (`#request`); a new login sees nothing
+  until an administrator grants a sport. `private.grant_sport` / `revoke_sport` still work
+  from the SQL Editor. Keep Supabase project membership to administrators only: project
+  members can read every sport's data in the Supabase console. Local dev reads each sport's
   git-ignored `<sport>/.env.local` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`).
 - Auth > URL Configuration per project must allow the sport's live URL
   (`.../bgsu-athletics/hockey/` or `.../bgsu-athletics/volleyball/`) for sign-in and password reset.

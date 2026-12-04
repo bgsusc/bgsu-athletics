@@ -82,6 +82,11 @@ jobs:
           else
             echo "::notice::Men's Basketball Supabase variables not set - it builds demo-only."
           fi
+          # The portal (one sign-in + Access Manager) uses the shared project's public values too.
+          if [ -n "$HOCKEY_SUPABASE_URL" ] && [ -n "$HOCKEY_SUPABASE_ANON_KEY" ]; then
+            printf 'VITE_SUPABASE_URL=%s\nVITE_SUPABASE_ANON_KEY=%s\n' "$HOCKEY_SUPABASE_URL" "$HOCKEY_SUPABASE_ANON_KEY" > .env.production
+            echo "Connected the portal to the shared project"
+          fi
           # Sports hosted in the shared Hockey project: connect every folder listed in
           # supabase/shared/connected-sports.txt (only after its tables exist) with the
           # Hockey project's public values, unless it already has its own .env.production.
@@ -109,6 +114,11 @@ jobs:
           done
           if grep -rIlE 'service_role|sb_secret_' dist; then echo "::error::secret-like string in build"; exit 1; fi
           touch dist/.nojekyll
+
+      - name: Portal sign-in and Access Manager (fake Supabase, synthetic accounts)
+        env:
+          BGSU_BROWSER: /usr/bin/google-chrome
+        run: node tests/access-check.js
 
       - name: Browser check under /bgsu-athletics/ (Demo Mode, all features)
         env:
