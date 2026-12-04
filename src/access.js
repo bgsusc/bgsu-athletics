@@ -80,13 +80,27 @@ export function sortCoaches(list){
   return list.slice().sort((a,b)=>(pending(b)-pending(a))||String(a.full_name||a.email).localeCompare(String(b.full_name||b.email)));
 }
 
+// A temporary password for a new coach: 14 characters with no look-alikes (0/O, 1/l/I).
+const PW_CHARS='ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+export function temporaryPassword(randomValues=n=>crypto.getRandomValues(new Uint32Array(n))){
+  return [...randomValues(14)].map(v=>PW_CHARS[v%PW_CHARS.length]).join('');
+}
+
+// Check the Add coach form before anything is sent. Returns an error message or ''.
+export function checkNewCoach({name,email,password}){
+  if(String(name||'').trim().length<2) return 'Enter the coach\'s full name.';
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(email||'').trim())) return 'Enter a valid email address.';
+  if(String(password||'').length<8) return 'The temporary password needs at least 8 characters.';
+  return '';
+}
+
 export function describeLog(entry,grantable){
   const name=id=>(grantable.find(s=>s.id===id)||{}).short||id;
   const list=a=>(a||[]).map(name).join(', ')||'none';
   const d=entry.detail||{};
   switch(entry.action){
     case 'set_sports': return `set ${entry.target_email} to ${list(d.after)} (was ${list(d.before)})`;
-    case 'request': return `${entry.target_email} requested ${list(d.sports)}`;
+    case 'request': return (d.sports||[]).length?`${entry.target_email} requested ${list(d.sports)}`:`saved the name for ${entry.target_email}`;
     case 'dismiss_request': return `dismissed ${entry.target_email}'s request`;
     case 'make_admin': return `made ${entry.target_email} an administrator`;
     case 'remove_admin': return `removed ${entry.target_email} as administrator`;
@@ -102,6 +116,7 @@ export function friendlyError(err){
   if(/signups not allowed|signup.*disabled/i.test(m)) return 'New accounts are switched off right now. Ask an administrator to add you.';
   if(/rate limit/i.test(m)) return 'Too many emails were sent recently. Try again in an hour, or ask an administrator.';
   if(/administrators only/i.test(m)) return 'Only administrators can do that.';
+  if(/already (registered|exists)/i.test(m)) return 'That email already has a login. Find it in the list below and tick its sports.';
   if(/password.*(at least|short|weak)/i.test(m)) return 'Choose a longer password (at least 8 characters).';
   return m;
 }

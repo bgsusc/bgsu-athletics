@@ -31,6 +31,14 @@ async function mockSupabase(route){
       user:{id:u.id,aud:'authenticated',role:'authenticated',email:body.email,user_metadata:{},app_metadata:{},created_at:'2026-12-01T00:00:00Z'}});
   }
   if(path==='/auth/v1/logout') return route.fulfill({status:204});
+  if(path==='/auth/v1/signup'){
+    if(users[body.email]) return json(route,422,{code:'user_already_exists',error_code:'user_already_exists',msg:'User already registered'});
+    const id=`00000000-0000-4000-8000-0000000000${10+Object.keys(users).length}`;
+    users[body.email]={id,password:body.password,sports:[],is_admin:false};
+    const user={id,aud:'authenticated',role:'authenticated',email:body.email,user_metadata:body.data||{},app_metadata:{},identities:[{id,provider:'email'}],created_at:'2026-12-04T00:00:00Z'};
+    const now=Math.floor(Date.now()/1000);
+    return json(route,200,{access_token:`token-${id}`,token_type:'bearer',expires_in:3600,expires_at:now+3600,refresh_token:'r-'+id,user});
+  }
   if(path==='/auth/v1/user'&&me) return json(route,200,{id:me[1].id,aud:'authenticated',role:'authenticated',email:me[0]});
   if(!me) return json(route,401,{message:'JWT required'});
   const [email,u]=me;
@@ -130,6 +138,47 @@ try{
   await page.waitForTimeout(300);
   assert.deepEqual(users['coach@bgsu.edu'].sports,['hockey']);
   assert.equal(await page.locator('.am-row',{hasText:'admin@bgsu.edu'}).getByRole('button',{name:/administrator/}).count(),0,'admin cannot demote themself from here');
+
+  // 4b. Add coach: creates the login on a separate connection, grants sports, admin stays signed in.
+  await page.click('.am-add summary');
+  await page.fill('#am-new-name','Synthetic New Coach');
+  await page.fill('#am-new-email','New.Coach@bgsu.edu');
+  await page.click('[data-acc="gen-pass"]');
+  const temp=await page.inputValue('#am-new-pass');
+  assert.equal(temp.length,14,'generated temporary password');
+  await page.check('.am-add .acc-sports input[value="womens_soccer"]');
+  await page.check('.am-add .acc-sports input[value="softball"]');await shot('4-add-coach');
+  await page.click('form[data-acc="add-coach"] button[type=submit]');
+  await page.waitForSelector('.am-handoff');await shot('5-add-coach-done');
+  const added=users['new.coach@bgsu.edu'];
+  assert.ok(added,'login created (email lower-cased)');
+  assert.equal(added.password,temp);
+  assert.deepEqual(added.sports,['softball','womens_soccer'],'sports granted immediately');
+  const grant=calls.filter(c=>c.path==='/rest/v1/rpc/admin_set_sports').at(-1);
+  assert.equal(grant.as,'admin@bgsu.edu','sports granted with the administrator\'s own session');
+  assert.equal(calls.find(c=>c.path==='/rest/v1/rpc/request_access'&&c.as==='new.coach@bgsu.edu').body.p_full_name,'Synthetic New Coach');
+  assert.match(await page.locator('.am-handoff').innerText(),new RegExp(`Email: new.coach@bgsu.edu[\\s\\S]*Temporary password: ${temp}`));
+  await page.waitForSelector('.am-row[data-user="'+added.id+'"]');
+  assert.match(await page.locator('#account-bar .acc-email').innerText(),/admin@bgsu.edu/,'administrator still signed in');
+  assert.equal(await page.locator('#am-new-email').inputValue(),'','form cleared');
+  // Same email again: plain message, nothing created.
+  await page.fill('#am-new-name','Synthetic Again');await page.fill('#am-new-email','coach@bgsu.edu');await page.fill('#am-new-pass','another-pass-9');
+  await page.click('form[data-acc="add-coach"] button[type=submit]');
+  await page.waitForFunction(()=>/already has a login/.test(document.querySelector('.am-add-msgs').innerText));
+  // Reload: still the administrator (the temporary connection did not replace the saved sign-in).
+  await page.goto(ORIGIN+'/#access');await page.waitForSelector('.am-row');
+  assert.equal(await page.locator('.am-row').count(),3);
+  assert.match(await page.locator('#account-bar .acc-email').innerText(),/admin@bgsu.edu/);
+
+  // 4c. The new coach signs in with the temporary password and sees exactly their sports.
+  await page.click('[data-acc="signout"]');await page.waitForSelector('#account-bar a[href="#signin"]');
+  await signIn('new.coach@bgsu.edu',temp);
+  await page.waitForFunction(()=>document.querySelectorAll('.sport-card').length===3);
+  assert.deepEqual((await cards()).sort(),['softball','volleyball','womens-soccer']);
+  assert.equal(await page.locator('#account-bar a[href="#reset"]').count(),1,'Change password link');
+  await page.click('[data-acc="signout"]');await page.waitForSelector('#account-bar a[href="#signin"]');
+  await signIn('admin@bgsu.edu','synthetic-pass-2');await page.waitForSelector('#account-bar a[href="#access"]');
+  await page.goto(ORIGIN+'/#access');await page.waitForSelector('.am-row');await page.click('.am-add summary');
 
   // 5. Phone width: no sideways scrolling on the Access Manager.
   await page.setViewportSize({width:390,height:844});await page.waitForTimeout(200);
