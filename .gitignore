@@ -28,3 +28,7 @@ mens-basketball/test-results/
 */.env*
 !*/.env.example
 */test-results/
+
+# Portal build environment (written by the deploy from repo variables)
+/.env*
+!/.env.example

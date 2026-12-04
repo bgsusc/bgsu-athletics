@@ -8,13 +8,16 @@
     "dev": "node tools/dev.mjs",
     "build": "node tools/build.mjs",
     "preview": "node tools/preview.mjs",
-    "test": "node --test tests/portal.test.js",
-    "test:browser": "node tests/browser-check.js && node tests/dev-check.js",
+    "test": "node --test tests/portal.test.js tests/access.test.js",
+    "test:browser": "node tests/browser-check.js && node tests/dev-check.js && node tests/access-check.js",
     "test:all": "npm test && npm run build && npm run test:browser && node tools/each-sport.mjs test",
     "new-sport": "node tools/new-sport.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.56.1",
     "vite": "6.4.1"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.49.1"
   }
 }

@@ -1,5 +1,7 @@
-// Renders the sport selection page from the registry. No authentication happens here:
-// each sport application keeps its own sign-in and authorization.
+// Renders the sport selection page from the registry. When the portal is connected to the
+// shared database project (account.js), it also offers one login for every dashboard and
+// the administrators' Access Manager; without that connection it is just the sport list.
+// Each sport still checks access itself, and the database enforces it.
 const escapeHtml=text=>String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 export function selectableSports(registry){
@@ -29,7 +31,8 @@ export function renderCards(sports){
     </a>`).join('');
 }
 export async function startPortal(root,registry,{fetchFn=(...a)=>fetch(...a)}={}){
-  root.innerHTML=`<main class="portal"><header class="portal-head"><div class="portal-mark">BGSU</div><div><h1>Athletics Performance</h1><p>Select a sport to open its dashboard. Sign-in is handled by each sport.</p></div></header>
+  root.innerHTML=`<main class="portal"><header class="portal-head"><div class="portal-mark">BGSU</div><div class="portal-title"><h1>Athletics Performance</h1><p>Select a sport to open its dashboard.</p></div><nav class="account-bar" id="account-bar" aria-label="Account"></nav></header>
+    <section class="account-panel" id="account-panel" hidden aria-live="polite"></section>
     <section class="sport-grid" id="sport-grid" aria-live="polite"><p class="portal-status">Loading sports…</p></section>
     <footer class="portal-foot">Bowling Green State University · Strength &amp; Conditioning</footer></main>`;
   const grid=root.querySelector('#sport-grid');

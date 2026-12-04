@@ -43,3 +43,10 @@ test('portal renders no hardcoded sport cards in HTML and has no auth logic',()=
   assert.doesNotMatch(fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),/Hockey|Volleyball|Baseball|Basketball/);
   assert.doesNotMatch(fs.readFileSync(new URL('../src/portal.js',import.meta.url),'utf8'),/supabase|signIn|password/i);
 });
+test('portal sign-in code never contains a service key or secret, and only uses the public anon key',()=>{
+  for(const f of ['main.js','portal.js','account.js','access.js']){
+    const src=fs.readFileSync(new URL('../src/'+f,import.meta.url),'utf8');
+    assert.doesNotMatch(src,/service_role|SERVICE_ROLE|serviceRole|eyJ[A-Za-z0-9_-]{20,}/,f);
+  }
+  assert.match(fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),/VITE_SUPABASE_ANON_KEY/);
+});

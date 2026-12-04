@@ -1,4 +1,5 @@
 :root{--bg:#0d0907;--bg2:#17100c;--bg3:#211611;--orange:#FE5000;--brown:#4F2C1D;--text:#f5ede8;--text2:#b9a79b;color-scheme:dark;}
+[hidden]{display:none!important}
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,rgba(79,44,29,.55),transparent),var(--bg);background-color:var(--bg);color:var(--text);font-family:'Barlow',system-ui,sans-serif;min-height:100vh}
 .portal{max-width:1040px;margin:0 auto;padding:clamp(24px,6vw,72px) 20px 32px;display:flex;flex-direction:column;gap:36px;min-height:100vh}
@@ -17,3 +18,48 @@ h1{margin:0;font:800 clamp(28px,5vw,44px) 'Barlow Condensed',sans-serif;letter-s
 .portal-status{color:var(--text2);grid-column:1/-1}
 .portal-foot{margin-top:auto;color:var(--text2);font-size:13px;border-top:1px solid var(--brown);padding-top:16px}
 @media(max-width:480px){.portal-head{flex-direction:column;align-items:flex-start}.sport-card{padding:22px}}
+/* ── Account bar, sign-in panels and Access Manager ── */
+.portal-title{flex:1}
+.account-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.acc-link{background:none;border:1px solid var(--brown);color:var(--text);padding:8px 14px;border-radius:8px;text-decoration:none;font:600 14px 'Barlow',sans-serif;cursor:pointer}
+.acc-link:hover,.acc-link:focus-visible{border-color:var(--orange);outline:none}
+.acc-primary{background:var(--orange);border-color:var(--orange);color:#fff}
+.acc-email{color:var(--text2);font-size:14px;overflow-wrap:anywhere}
+.account-panel{max-width:760px;width:100%;margin:0 auto;background:linear-gradient(160deg,var(--bg3),var(--bg2));border:1px solid var(--brown);border-radius:14px;padding:clamp(20px,4vw,32px)}
+.account-panel h2{margin:0 0 6px;font:800 30px 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:1px}
+.account-panel h3{margin:28px 0 8px;font:700 20px 'Barlow Condensed',sans-serif;text-transform:uppercase}
+.acc-sub{color:var(--text2);margin:0 0 18px;line-height:1.45}
+.acc-field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;font-weight:600;font-size:14px}
+.acc-field input,.acc-field textarea,#am-search{background:var(--bg);border:1px solid var(--brown);border-radius:8px;color:var(--text);padding:10px 12px;font:16px 'Barlow',sans-serif}
+.acc-field input:focus,.acc-field textarea:focus,#am-search:focus{border-color:var(--orange);outline:none}
+.acc-btn{background:var(--orange);color:#fff;border:0;border-radius:8px;padding:11px 20px;font:700 15px 'Barlow',sans-serif;cursor:pointer}
+.acc-btn:disabled{opacity:.6;cursor:default}
+.acc-alt{color:var(--text2);margin:16px 0 0}.acc-alt a,.acc-empty a{color:var(--orange)}
+.acc-msg{padding:10px 12px;border-radius:8px;margin:0 0 14px;font-size:14px}
+.acc-err{background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.5);color:#fecaca}
+.acc-ok{background:rgba(74,222,128,.1);border:1px solid rgba(74,222,128,.45);color:#bbf7d0}
+.acc-sports{border:1px solid var(--brown);border-radius:8px;padding:10px 12px;margin:0 0 14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:6px}
+.acc-sports legend{font-weight:600;font-size:14px;padding:0 4px}
+.acc-check{display:flex;gap:8px;align-items:center;font-size:14px}.acc-check em{color:var(--text2);font-style:normal}
+.acc-empty{grid-column:1/-1;background:var(--bg2);border:1px dashed var(--brown);border-radius:10px;padding:14px}
+.am-tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.am-tools #am-search{flex:1;min-width:200px}
+.am-tools .acc-sub{margin:0}
+.am-list{display:flex;flex-direction:column;gap:10px}
+.am-row{border:1px solid var(--brown);border-radius:10px;padding:12px;display:grid;gap:10px;background:var(--bg)}
+.am-row-pending{border-color:rgba(252,211,77,.6)}
+.am-name{font-weight:600}.am-email{color:var(--text2);font-size:13px;overflow-wrap:anywhere}
+.am-badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.am-badge{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--brown);color:var(--text2)}
+.am-admin{border-color:var(--orange);color:var(--orange)}.am-pending{border-color:#FCD34D;color:#FCD34D}.am-warn{border-color:#F87171;color:#fca5a5}
+.am-note{color:var(--text2);font-size:13px;margin-top:4px}
+.am-chips{display:flex;flex-wrap:wrap;gap:6px}
+.am-chip{background:var(--bg2);border:1px solid var(--brown);color:var(--text2);border-radius:999px;padding:5px 10px;font:600 12px 'Barlow',sans-serif;cursor:pointer}
+.am-chip.on{background:var(--orange);border-color:var(--orange);color:#fff}
+.am-chip.asked:not(.on){border-color:#FCD34D;color:#FCD34D;border-style:dashed}
+.am-actions{display:flex;gap:8px;flex-wrap:wrap}
+.am-btn{background:var(--bg3);border:1px solid var(--brown);color:var(--text);border-radius:8px;padding:7px 12px;font:600 13px 'Barlow',sans-serif;cursor:pointer}
+.am-btn:hover:not(:disabled){border-color:var(--orange)}.am-btn:disabled{opacity:.5;cursor:default}
+.am-save:not(:disabled){background:var(--orange);border-color:var(--orange);color:#fff}
+.am-quiet{color:var(--text2)}
+.am-log ul{list-style:none;margin:0;padding:0;font-size:13px;color:var(--text2)}.am-log li{padding:6px 0;border-bottom:1px solid var(--brown)}.am-log span{color:var(--text);margin-right:6px}
+@media(max-width:640px){.account-bar{justify-content:flex-start}}
