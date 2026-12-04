@@ -68,10 +68,12 @@ function getKinexonHockeyDays(){
     const days=by[nm]||(by[nm]={});
     const cur=days[s.test_date];
     if(!cur){days[s.test_date]={...s};continue;}
-    const dur=x=>(x.kinexon_load_per_min>0)?x.kinexon_load/x.kinexon_load_per_min:null;
-    const da=dur(cur),db=dur(s);
+    // load/min: load-weighted average of the two rows (see addKinexonSessions in import.js)
+    const la=Number(cur.kinexon_load)||0, lb=Number(s.kinexon_load)||0;
+    const lpm=(la+lb>0&&(cur.kinexon_load_per_min!=null||s.kinexon_load_per_min!=null))
+      ?(la*(cur.kinexon_load_per_min||0)+lb*(s.kinexon_load_per_min||0))/(la+lb):null;
     for(const k of KX_FIELDS) cur[k]=(cur[k]==null&&s[k]==null)?null:(Number(cur[k])||0)+(Number(s[k])||0);
-    cur.kinexon_load_per_min=(da!=null&&db!=null&&da+db>0)?cur.kinexon_load/(da+db):(cur.kinexon_load_per_min??s.kinexon_load_per_min);
+    cur.kinexon_load_per_min=lpm;
     if(s.kinexon_session_type&&s.kinexon_session_type!==cur.kinexon_session_type) cur.kinexon_session_type=[cur.kinexon_session_type,s.kinexon_session_type].filter(Boolean).join(' + ');
   }
   const out={};

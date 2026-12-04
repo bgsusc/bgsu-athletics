@@ -66,7 +66,9 @@ test('kinexon: two sessions on one day add up; load/min stays a rate',()=>{
   const b={kinexon_load:60,kinexon_load_per_min:0.6,kinexon_exertions:2,kinexon_skating_min:5,kinexon_gliding_min:20,kinexon_session_type:'Game'};
   const m=api.addKinexonSessions(a,b);
   assert.equal(m.kinexon_load,160);assert.equal(m.kinexon_exertions,6);assert.equal(m.kinexon_skating_min,15);assert.equal(m.kinexon_gliding_min,50);
-  assert.equal(m.kinexon_load_per_min,0.53,'160 ÷ (200 + 100) implied minutes');
+  assert.equal(m.kinexon_load_per_min,0.54,'load-weighted: (100×0.5 + 60×0.6) ÷ 160');
+  // A few stray seconds in the other group's session barely move the rate.
+  assert.equal(api.addKinexonSessions({kinexon_load:2.36,kinexon_load_per_min:0.01},{kinexon_load:287.96,kinexon_load_per_min:0.68}).kinexon_load_per_min,0.67);
   assert.equal(m.kinexon_session_type,'Practice + Game');
 });
 
