@@ -88,8 +88,10 @@ const dayShift=(iso,n)=>{const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUT
 // Rolling hockey load ending on endDate (inclusive):
 //   acute   = total load over the last 7 days
 //   chronic = average WEEKLY load over the last 28 days (28-day total ÷ 4)
-//   acwr    = acute ÷ chronic, only once there are 21+ days of Kinexon history
-//             before endDate (otherwise the chronic baseline is still building).
+//   acwr    = acute ÷ chronic, only once the player has Kinexon data in ALL FOUR weeks of
+//             that 28-day window (a session in its first week, days 22–28 back). Before
+//             that the 28-day average is built from too little data to judge against,
+//             and one stray old session can no longer switch it on early.
 function kinexonLoadWindow(days, endDate){
   if(!endDate) return {acute:null,chronic:null,acwr:null,baseline:false,sessions7:0};
   const from7=dayShift(endDate,-6), from28=dayShift(endDate,-27);
@@ -99,8 +101,8 @@ function kinexonLoadWindow(days, endDate){
     any28=true; total28+=d.kinexon_load;
     if(d.test_date>=from7){acute+=d.kinexon_load;sessions7++;}
   }
-  const earliest=days.length?days[days.length-1].test_date:null;
-  const baseline=!!earliest&&earliest<=dayShift(endDate,-21);
+  const firstWeekEnd=dayShift(endDate,-21);
+  const baseline=days.some(d=>d.test_date>=from28&&d.test_date<=firstWeekEnd);
   const chronic=any28?total28/4:null;
   const acwr=(baseline&&chronic>0)?acute/chronic:null;
   return {acute:any28?acute:null,chronic,acwr,baseline,sessions7};

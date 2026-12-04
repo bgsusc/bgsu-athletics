@@ -83,7 +83,7 @@ test('kinexon: 7-day load, 28-day weekly average and ACWR follow the stated defi
   assert.equal(h.acute,1400);assert.equal(h.chronic,875);assert.equal(h.acwr,1.6);
   assert.equal(api.acwrZone(h.acwr).label,'High');
   assert.equal(api.acwrZone(1).label,'Target');assert.equal(api.acwrZone(0.7).label,'Low');assert.equal(api.acwrZone(1.4).label,'Caution');
-  // Under 21 days of history: loads shown, ACWR withheld.
+  // Only 10 days of history: loads shown, ACWR withheld.
   const short=days.slice(0,10);
   const s=api.kinexonLoadWindow(short,day(0));
   assert.equal(s.acute,700);assert.equal(s.acwr,null);assert.equal(s.baseline,false);
@@ -227,4 +227,27 @@ test('kinexon: Down on Pads on the 14-day calendar is coloured on its own goalie
   const G='rgba(74,222,128,0.75)',Y='rgba(252,211,77,0.75)',R='rgba(248,113,113,0.75)';
   assert.deepEqual(m.KX_PADS_BAND,[100,155]);
   assert.deepEqual([48,100,155,183].map(v=>m.kxBandColor(v,...m.KX_PADS_BAND)),[G,Y,Y,R]);
+});
+
+test('kinexon: ACWR waits for data in all 4 weeks of the window; one stray old session does not switch it on',()=>{
+  const {api}=services();
+  const day=n=>new Date(Date.UTC(2026,11,3-n)).toISOString().slice(0,10);      // n days before 2026-12-03
+  const recent=Array.from({length:14},(_,n)=>({test_date:day(n),kinexon_load:200}));
+  const stray={test_date:'2026-01-30',kinexon_load:185};                         // mis-dated import
+  const w=api.kinexonLoadWindow([...recent,stray],day(0));
+  assert.equal(w.acute,1400);assert.equal(w.baseline,false);assert.equal(w.acwr,null,'2 weeks + a stray January session: no ACWR yet');
+  const full=Array.from({length:28},(_,n)=>({test_date:day(n),kinexon_load:200}));
+  assert.equal(api.kinexonLoadWindow(full,day(0)).acwr,1,'4 full weeks: ACWR shown');
+});
+
+test('kinexon: 7-day load is flagged against teammates in the same group (skaters vs goalies)',async()=>{
+  const {createModule}=await import('../src/features/workload/workload.js');
+  const m=createModule({document:{},window:{},api:{}});
+  const r=(pos,acute)=>({a:{pos},win:{acute}});
+  const rows=[r('F',1000),r('D',1000),r('F',1000),r('F',1150),r('D',1250),r('G',2000),r('G',2100),r('G',1000)];
+  assert.equal(m.kx7DayFlag(rows[0],rows).level,'normal');
+  assert.equal(m.kx7DayFlag(rows[3],rows).level,'elevated','115% of the skater median');
+  assert.equal(m.kx7DayFlag(rows[4],rows).level,'high','125% of the skater median');
+  assert.equal(m.kx7DayFlag(rows[6],rows).level,'normal','goalies are compared with goalies (2100 vs 2000 median)');
+  assert.equal(m.kx7DayFlag(r('F',null),rows).level,'normal');
 });
