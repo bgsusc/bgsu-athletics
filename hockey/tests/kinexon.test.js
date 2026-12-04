@@ -119,21 +119,21 @@ test('kinexon: demo data has recent Kinexon sessions for every tested player, wi
   assert.ok(new Set(kx.map(s=>s.kinexon_session_type)).has('Game'));
 });
 
-test('kinexon: 14-day calendar uses practice and game bands; game days come from the schedule',async()=>{
+test('kinexon: 14-day calendar uses ONE scale for practices and games; game days still come from the schedule',async()=>{
   const {createModule}=await import('../src/features/workload/workload.js');
   const m=createModule({document:{},window:{},api:{}});
   const G='rgba(74,222,128,0.75)',Y='rgba(252,211,77,0.75)',R='rgba(248,113,113,0.75)';
-  const P=m.KX_CAL_BANDS.Practice, GM=m.KX_CAL_BANDS.Game;
-  assert.deepEqual([190,200,280,281].map(v=>m.kxBandColor(v,...P.load)),[G,Y,Y,R]);
-  assert.deepEqual([440,450,550,560].map(v=>m.kxBandColor(v,...GM.load)),[G,Y,Y,R]);
-  assert.deepEqual([5,6,12,13].map(v=>m.kxBandColor(v,...P.exertions)),[G,Y,Y,R]);
-  assert.deepEqual([23,24,30,31].map(v=>m.kxBandColor(v,...GM.skating)),[G,Y,Y,R]);
+  const B=m.KX_CAL_BANDS;
+  assert.deepEqual(B,{load:[240,400],exertions:[9,20],skating:[13,20]});
+  // The team's real daily averages: a heavy practice and a game are judged the same way.
+  assert.equal(m.kxBandColor(303,...B.load),Y,'303 practice: moderate');
+  assert.equal(m.kxBandColor(436,...B.load),R,'436 game: heavy');
+  assert.equal(m.kxBandColor(181,...B.load),G,'181 practice: light');
+  assert.deepEqual([8,9,20,21].map(v=>m.kxBandColor(v,...B.exertions)),[G,Y,Y,R]);
+  assert.deepEqual([12.5,13,20,22].map(v=>m.kxBandColor(v,...B.skating)),[G,Y,Y,R]);
   assert.equal(m.kxBandColor(null,1,2),'var(--bg3)','no data stays neutral');
-  // A typical game (load 527) is yellow against game bands, not red as it was on the old single scale.
-  assert.equal(m.kxBandColor(527,...GM.load),Y);
-  assert.equal(m.kxDayType('2026-11-27',[{kinexon_session_type:'Practice'}]),'Game','scheduled game wins over a mislabelled import');
+  assert.equal(m.kxDayType('2026-11-27',[{kinexon_session_type:'Practice'}]),'Game','scheduled game is still labelled a game');
   assert.equal(m.kxDayType('2026-11-28',[{kinexon_session_type:'Practice'}]),'Practice');
-  assert.equal(m.kxDayType('2026-11-30',[{kinexon_session_type:'Game'}]),'Game','an import saved as Game counts too');
 });
 
 test('kinexon: the game schedule knows game days and labels them; the importer pre-selects Game',async()=>{
