@@ -63,3 +63,11 @@ h1{margin:0;font:800 clamp(28px,5vw,44px) 'Barlow Condensed',sans-serif;letter-s
 .am-quiet{color:var(--text2)}
 .am-log ul{list-style:none;margin:0;padding:0;font-size:13px;color:var(--text2)}.am-log li{padding:6px 0;border-bottom:1px solid var(--brown)}.am-log span{color:var(--text);margin-right:6px}
 @media(max-width:640px){.account-bar{justify-content:flex-start}}
+/* Access Manager: Add coach */
+.am-add{border:1px solid var(--brown);border-radius:10px;padding:10px 14px;margin-bottom:16px;background:var(--bg2)}
+.am-add summary{cursor:pointer;font:700 15px 'Barlow',sans-serif;color:var(--orange)}
+.am-add form{margin-top:8px}
+.am-pass-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.am-pass-row .acc-field{flex:1;min-width:200px;margin-bottom:0}
+.am-pass-row .am-btn{margin-bottom:2px}
+.am-add .acc-sports{margin-top:12px}
+.am-handoff{white-space:pre-wrap;word-break:break-all;background:var(--bg3);border-radius:8px;padding:10px;font:13px/1.5 ui-monospace,monospace;margin:8px 0;color:var(--text)}

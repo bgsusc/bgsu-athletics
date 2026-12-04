@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {sports} from '../src/sports.js';
-import {dbSportId,grantableSports,visibleSportsFor,renderCoachRow,sortCoaches,describeLog,friendlyError,SEPARATE_LOGIN} from '../src/access.js';
+import {dbSportId,grantableSports,visibleSportsFor,renderCoachRow,sortCoaches,describeLog,friendlyError,SEPARATE_LOGIN,temporaryPassword,checkNewCoach} from '../src/access.js';
 
 test('access: registry ids map to database sport ids',()=>{
   assert.equal(dbSportId('mens-basketball'),'mens_basketball');
@@ -55,4 +55,22 @@ test('access: log entries and errors read plainly',()=>{
   assert.equal(friendlyError({message:'Invalid login credentials'}),'Email or password is incorrect.');
   assert.match(friendlyError({message:'Administrators only'}),/Only administrators/);
   assert.match(friendlyError({message:'Signups not allowed for this instance'}),/switched off/);
+});
+
+test('temporary passwords are 14 characters with no look-alike characters',()=>{
+  const p=temporaryPassword();
+  assert.equal(p.length,14);
+  assert.doesNotMatch(p,/[0O1lI]/);
+  assert.notEqual(temporaryPassword(),p,'random each time');
+  assert.equal(temporaryPassword(n=>Array.from({length:n},(_,i)=>i)),'ABCDEFGHJKMNPQ','uses the supplied random values');
+});
+test('Add coach form is checked before anything is sent',()=>{
+  assert.match(checkNewCoach({name:'',email:'a@bgsu.edu',password:'12345678'}),/full name/);
+  assert.match(checkNewCoach({name:'Sam Coach',email:'not-an-email',password:'12345678'}),/valid email/);
+  assert.match(checkNewCoach({name:'Sam Coach',email:'a@bgsu.edu',password:'short'}),/at least 8/);
+  assert.equal(checkNewCoach({name:'Sam Coach',email:'a@bgsu.edu',password:'12345678'}),'');
+});
+test('existing login and name-only log entries read plainly',()=>{
+  assert.match(friendlyError({message:'User already registered'}),/already has a login/);
+  assert.equal(describeLog({action:'request',target_email:'n@bgsu.edu',detail:{sports:[]}},[]),'saved the name for n@bgsu.edu');
 });
