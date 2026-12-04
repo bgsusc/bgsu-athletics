@@ -1240,6 +1240,10 @@ function processKinexonRows(rows){
 function processRows(rows, src, titleRowDate){
   if(src==='approachvert'){processApproachVertRows(rows, titleRowDate);return;}
   if(src==='kinexon'){processKinexonRows(rows);return;}
+  // A Teambuildr Comparison Report (Name, Exercise, Date, Max, Unit, ...) is recognised on
+  // ANY source tab: read as a plain table it would create empty athletes from the name column.
+  const h0=(rows[0]||[]).map(h=>String(h||'').toLowerCase().trim());
+  if(src!=='teambuildr'&&h0[0]==='name'&&h0[1]==='exercise'&&h0[2]==='date'&&h0[3]==='max') src='teambuildr';
   if(src==='teambuildr'){
     // Comparison report: first row already has real headers (Name, Exercise, Date, Max, Unit...)
     // because parseCSV stripped the "Max 1, Max 2..." merge row as a title
@@ -1367,7 +1371,31 @@ const TB_EX_MAP = {
   '10 yd fly':            'fly10',
   '10 yard fly':          'fly10',
   'home to first':        'homeToFirst',
+  // Teambuildr exercise names seen in real exports (names are normalised first, so
+  // "10yd Fly" matches "10 yd fly" and "60 YD Sprint" matches "60 yd sprint").
+  '60 yd sprint':         'sixtyYard',
+  '60 yard sprint':       'sixtyYard',
+  'vertical jump':        'cmjHeight',
+  'standing vertical':    'cmjHeight',
+  'vert jump':            'cmjHeight',
+  'broad jump':           'broadJump',
+  'standing broad jump':  'broadJump',
 };
+
+// Teambuildr exercise name -> comparable form: lower case, single spaces, and a space
+// between a number and its unit ("10yd" -> "10 yd", "60YD" -> "60 yd").
+function tbExerciseName(raw){
+  return String(raw||'').toLowerCase().replace(/(\d)\s*(yd|yds|yard|yards|m|meter|meters)\b/g,'$1 $2').replace(/\s+/g,' ').trim();
+}
+
+// Teambuildr value -> number. Handles feet-and-inches ("10'0\"", "9' 7.5\"", "10'") as inches;
+// everything else is a plain number ("38.4", "6.92").
+function tbValue(raw){
+  const t=String(raw??'').trim(); if(!t||t==='-') return NaN;
+  const m=t.match(/^(\d+)\s*['’]\s*(\d+(?:\.\d+)?)?\s*(?:"|”|'')?$/);
+  if(m) return parseFloat((parseInt(m[1])*12+(m[2]?parseFloat(m[2]):0)).toFixed(1));
+  return parseFloat(t.replace(/[^\d.\-]/g,''));
+}
 
 // Metrics where a LOWER value is the better/all-time-best result (e.g. sprint times).
 // Everything else in TB_EX_MAP is "bigger is better" (squat/bench/vert), which is
@@ -1408,7 +1436,7 @@ function processTBComparison(headers, rows){
     if(rawName) currentAthlete = rawName;
     if(!currentAthlete) continue;
 
-    const exercise = (row[1]||'').trim().toLowerCase();
+    const exercise = tbExerciseName(row[1]);
     if(!exercise) continue;
 
     // Find which local metric this exercise maps to
@@ -1416,7 +1444,7 @@ function processTBComparison(headers, rows){
     for(const [tbName, key] of Object.entries(TB_EX_MAP)){
       if(exercise===tbName || exercise.includes(tbName)) { metricKey=key; break; }
     }
-    if(!metricKey) continue;
+    if(!metricKey){ (processTBComparison._unknown=processTBComparison._unknown||new Set()).add(String(row[1]).trim()); continue; }
 
     // Unit column (index 4) tells us lbs vs inches
     const unit = (row[4]||'').trim().toLowerCase();
@@ -1432,7 +1460,7 @@ function processTBComparison(headers, rows){
       return `${yr}-${String(mo).padStart(2,'0')}-${String(dy).padStart(2,'0')}`;
     };
     const addEntry = (dateStr, valStr) => {
-      const n=parseFloat(valStr); if(isNaN(n)||n<=0) return;
+      const n=tbValue(valStr); if(isNaN(n)||n<=0) return;
       allEntries.push({date: parseDate(dateStr), val: n});
     };
     addEntry(row[2], row[3]); // first entry: date col2, max col3
@@ -1466,25 +1494,28 @@ function processTBComparison(headers, rows){
       sixtyYard:'sixtyYardDate', backSquatMax:'backSquatMaxDate',
       trapBarMax:'trapBarMaxDate', frontSquatMax:'frontSquatMaxDate',
       benchMax:'benchMaxDate', fly10:'fly10Date',
-      split10:'split10Date',
+      split10:'split10Date', homeToFirst:'homeToFirstDate', medBallVelo:'medBallVeloDate',
+      cmjHeight:'cmjHeightDate', broadJump:'broadJumpDate',
     }[metricKey];
 
     if(!athleteMap[currentAthlete]) athleteMap[currentAthlete] = {name: currentAthlete};
     athleteMap[currentAthlete][metricKey] = allTimeMax;
     if(dateKey && allTimeMaxDate) athleteMap[currentAthlete][dateKey] = allTimeMaxDate;
   }
+  const unknown=[...(processTBComparison._unknown||[])];processTBComparison._unknown=null;
   if(!Object.keys(athleteMap).length){
     setDZState('idle');
-    showMsg('csv-msgs','err','No data found. Make sure you selected the Teambuildr source tab and uploaded a Comparison Report CSV.');
+    showMsg('csv-msgs','err','No data found. Make sure you selected the Teambuildr source tab and uploaded a Comparison Report CSV.'+(unknown.length?` Exercises not recognised: ${unknown.join(', ')}.`:''));
     return;
   }
+  if(unknown.length) showMsg('csv-msgs','warn',`Skipped exercises the Baseball dashboard doesn't track: ${unknown.join(', ')}.`);
 
   // Build athlete update objects — use Smart Match to find canonical names
   const updates = [];
   const unmatched = [];
   const matched = [];
-  const presentKeys = new Set(['sixtyYard','backSquatMax','frontSquatMax','trapBarMax','medBallVelo','benchMax','fly10','split10','homeToFirst',
-    'sixtyYardDate','backSquatMaxDate','frontSquatMaxDate','trapBarMaxDate','medBallVeloDate','benchMaxDate','fly10Date','split10Date','homeToFirstDate']);
+  const presentKeys = new Set(['sixtyYard','backSquatMax','frontSquatMax','trapBarMax','medBallVelo','benchMax','fly10','split10','homeToFirst','cmjHeight','broadJump',
+    'sixtyYardDate','backSquatMaxDate','frontSquatMaxDate','trapBarMaxDate','medBallVeloDate','benchMaxDate','fly10Date','split10Date','homeToFirstDate','cmjHeightDate','broadJumpDate']);
 
   for(const [rawName, data] of Object.entries(athleteMap)){
     const match = context.api.findBestMatch(rawName);
@@ -2277,6 +2308,8 @@ return Object.defineProperties({}, {
   processKinexonRows: {enumerable:true, configurable:true, get:()=>processKinexonRows},
   processRows: {enumerable:true, configurable:true, get:()=>processRows},
   TB_EX_MAP: {enumerable:true, configurable:true, get:()=>TB_EX_MAP},
+  tbExerciseName: {enumerable:true, configurable:true, get:()=>tbExerciseName},
+  tbValue: {enumerable:true, configurable:true, get:()=>tbValue},
   TB_LOWER_IS_BETTER: {enumerable:true, configurable:true, get:()=>TB_LOWER_IS_BETTER},
   processTB: {enumerable:true, configurable:true, get:()=>processTB},
   processTBComparison: {enumerable:true, configurable:true, get:()=>processTBComparison},
