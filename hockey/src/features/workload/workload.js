@@ -641,16 +641,30 @@ function renderKXKpis(){
     el.innerHTML=`<div style="grid-column:1/-1;text-align:center;padding:20px;color:var(--text3);font-family:var(--fm);font-size:11px;">No Kinexon data yet. Import a Kinexon player-summary export (Import Data → Kinexon) to populate this page.</div>`;
     return;
   }
-  const high=rows.filter(r=>r.win.acwr!=null&&r.win.acwr>1.5).length;
+  const high=rows.filter(r=>kx7DayFlag(r,rows).level==='high').length;
   const kpis=[
     {label:'Players Tracked',value:rows.length,fmt:v=>v,unit:'of '+context.api.rosterAthletes().length,color:'#CDA077'},
     {label:'Avg Hockey Load',value:kxAvg(rows.map(r=>r.day.kinexon_load)),fmt:v=>v.toFixed(1),unit:'accumulated',color:'#FE5000'},
     {label:'Avg Load / min',value:kxAvg(rows.map(r=>r.day.kinexon_load_per_min)),fmt:v=>v.toFixed(2),unit:'intensity',color:'#FCD34D'},
     {label:'Avg Exertions',value:kxAvg(rows.map(r=>r.day.kinexon_exertions)),fmt:v=>v.toFixed(1),unit:'high-intensity efforts',color:'#F472B6'},
     {label:'Avg Time Skating',value:kxAvg(rows.map(r=>r.day.kinexon_skating_min)),fmt:v=>kxMmss(v),unit:'min:sec',color:'#60A5FA'},
-    {label:'ACWR Above 1.5',value:high,fmt:v=>v,unit:'players',color:high?'#F87171':'#4ADE80'},
+    {label:'High 7-Day Load',value:high,fmt:v=>v,unit:'players ≥120% of their group',color:high?'#F87171':'#4ADE80'},
   ];
   el.innerHTML=kpis.map(k=>`<div class="kpi-card"><div class="kpi-lbl">${k.label}</div><div class="kpi-val" style="color:${k.color};">${k.value!=null?k.fmt(k.value):'—'}</div><div class="kpi-sub">${k.unit}</div></div>`).join('');
+}
+
+// 7-day load compared with teammates in the same group (goalies vs skaters) for the
+// same 7 days: >=120% of the group median is HIGH (red), >=110% ELEVATED (yellow).
+// Relative, so it needs no season history; fixed thresholds can follow later.
+const KX_7DAY_FLAG={elevated:1.10, high:1.20};
+function kx7DayFlag(r,rows){
+  const group=r.a.pos==='G'?'goalie':'skater';
+  const vals=rows.filter(x=>(x.a.pos==='G')===(r.a.pos==='G')&&x.win.acute!=null).map(x=>x.win.acute).sort((p,q)=>p-q);
+  if(r.win.acute==null||vals.length<2) return {level:'normal',ratio:null,group,median:null};
+  const mid=vals.length>>1, median=vals.length%2?vals[mid]:(vals[mid-1]+vals[mid])/2;
+  if(!(median>0)) return {level:'normal',ratio:null,group,median};
+  const ratio=r.win.acute/median;
+  return {level:ratio>=KX_7DAY_FLAG.high?'high':ratio>=KX_7DAY_FLAG.elevated?'elevated':'normal',ratio,group,median};
 }
 
 function renderKXBoard(){
@@ -680,7 +694,8 @@ function renderKXBoard(){
   const td=(v,color='var(--text2)')=>`<td style="text-align:center;padding:5px 8px;font-family:var(--fm);font-size:11px;color:${v==null?'var(--text3)':color};">${v??'—'}</td>`;
   body.innerHTML=rows.map(({a,day,win},i)=>{
     const z=context.api.acwrZone(win.acwr);
-    const acwrCell=win.acwr!=null?`${win.acwr.toFixed(2)} <span style="font-size:9px;">${z.label}</span>`:(win.acute!=null?'<span title="Needs 21+ days of Kinexon history" style="font-size:9px;">building</span>':null);
+    const acwrCell=win.acwr!=null?`${win.acwr.toFixed(2)} <span style="font-size:9px;">${z.label}</span>`:(win.acute!=null?'<span title="ACWR appears once this player has Kinexon data in all 4 weeks of the 28-day window" style="font-size:9px;">building</span>':null);
+    const f7=kx7DayFlag({a,win},rows);
     return `<tr class="r${i+1}" data-onclick="kxFocusRow(${a.id})" style="cursor:pointer;" title="Click to see this player's 28-day trend">
       <td class="rn" style="padding:5px 8px;">${i<3?medals[i]:i+1}</td>
       <td style="padding:5px 8px;"><div style="display:flex;align-items:center;gap:7px;">${context.api.ava(a)}<div style="font-weight:500;">${a._canonicalName||a.name}</div></div></td>
@@ -691,7 +706,7 @@ function renderKXBoard(){
       ${td(day.kinexon_exertions!=null?Math.round(day.kinexon_exertions):null,'#F472B6')}
       ${td(kxMmss(day.kinexon_skating_min)!=null?`${kxMmss(day.kinexon_skating_min)}${day.kinexon_gliding_min>0?` <span style="font-size:9px;color:var(--text3);">${Math.round(day.kinexon_skating_min/(day.kinexon_skating_min+day.kinexon_gliding_min)*100)}%</span>`:''}`:null,'#60A5FA')}
       ${td(kxMmss(day.kinexon_gliding_min),'var(--text3)')}
-      ${td(win.acute!=null?Math.round(win.acute):null)}
+      ${win.acute!=null?`<td title="${f7.ratio!=null?`${Math.round(f7.ratio*100)}% of the ${f7.group} median (${Math.round(f7.median)})`:''}" style="text-align:center;padding:5px 8px;font-family:var(--fm);font-size:11px;color:${f7.level==='high'?'#fff':f7.level==='elevated'?'#1a0a00':'var(--text2)'};background:${f7.level==='high'?'rgba(248,113,113,0.75)':f7.level==='elevated'?'rgba(252,211,77,0.75)':'transparent'};border-radius:3px;">${Math.round(win.acute)}${f7.ratio!=null&&f7.level!=='normal'?` <span style="font-size:9px;">${Math.round(f7.ratio*100)}%</span>`:''}</td>`:td(null)}
       ${td(win.chronic!=null?Math.round(win.chronic):null,'var(--text3)')}
       ${td(acwrCell,z.color)}
       ${td(a.pos==='G'&&day.kinexon_down_on_pads!=null?Math.round(day.kinexon_down_on_pads):null,'#F472B6')}
@@ -946,6 +961,7 @@ return Object.defineProperties({}, {
   renderKXTrend: {enumerable:true, configurable:true, get:()=>renderKXTrend},
   kxFocusRow: {enumerable:true, configurable:true, get:()=>kxFocusRow},
   kxRows: {enumerable:true, configurable:true, get:()=>kxRows},
+  kx7DayFlag: {enumerable:true, configurable:true, get:()=>kx7DayFlag},
   WL_SORT_KEYS: {enumerable:true, configurable:true, get:()=>WL_SORT_KEYS},
   populateWLSort: {enumerable:true, configurable:true, get:()=>populateWLSort},
   wlFocusAthlete: {enumerable:true, configurable:true, get:()=>wlFocusAthlete, set:value=>{wlFocusAthlete=value;}},

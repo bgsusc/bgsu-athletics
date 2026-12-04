@@ -68,10 +68,12 @@ function getKinexonHockeyDays(){
     const days=by[nm]||(by[nm]={});
     const cur=days[s.test_date];
     if(!cur){days[s.test_date]={...s};continue;}
-    const dur=x=>(x.kinexon_load_per_min>0)?x.kinexon_load/x.kinexon_load_per_min:null;
-    const da=dur(cur),db=dur(s);
+    // load/min: load-weighted average of the two rows (see addKinexonSessions in import.js)
+    const la=Number(cur.kinexon_load)||0, lb=Number(s.kinexon_load)||0;
+    const lpm=(la+lb>0&&(cur.kinexon_load_per_min!=null||s.kinexon_load_per_min!=null))
+      ?(la*(cur.kinexon_load_per_min||0)+lb*(s.kinexon_load_per_min||0))/(la+lb):null;
     for(const k of KX_FIELDS) cur[k]=(cur[k]==null&&s[k]==null)?null:(Number(cur[k])||0)+(Number(s[k])||0);
-    cur.kinexon_load_per_min=(da!=null&&db!=null&&da+db>0)?cur.kinexon_load/(da+db):(cur.kinexon_load_per_min??s.kinexon_load_per_min);
+    cur.kinexon_load_per_min=lpm;
     if(s.kinexon_session_type&&s.kinexon_session_type!==cur.kinexon_session_type) cur.kinexon_session_type=[cur.kinexon_session_type,s.kinexon_session_type].filter(Boolean).join(' + ');
   }
   const out={};
@@ -88,8 +90,10 @@ const dayShift=(iso,n)=>{const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUT
 // Rolling hockey load ending on endDate (inclusive):
 //   acute   = total load over the last 7 days
 //   chronic = average WEEKLY load over the last 28 days (28-day total ÷ 4)
-//   acwr    = acute ÷ chronic, only once there are 21+ days of Kinexon history
-//             before endDate (otherwise the chronic baseline is still building).
+//   acwr    = acute ÷ chronic, only once the player has Kinexon data in ALL FOUR weeks of
+//             that 28-day window (a session in its first week, days 22–28 back). Before
+//             that the 28-day average is built from too little data to judge against,
+//             and one stray old session can no longer switch it on early.
 function kinexonLoadWindow(days, endDate){
   if(!endDate) return {acute:null,chronic:null,acwr:null,baseline:false,sessions7:0};
   const from7=dayShift(endDate,-6), from28=dayShift(endDate,-27);
@@ -99,8 +103,8 @@ function kinexonLoadWindow(days, endDate){
     any28=true; total28+=d.kinexon_load;
     if(d.test_date>=from7){acute+=d.kinexon_load;sessions7++;}
   }
-  const earliest=days.length?days[days.length-1].test_date:null;
-  const baseline=!!earliest&&earliest<=dayShift(endDate,-21);
+  const firstWeekEnd=dayShift(endDate,-21);
+  const baseline=days.some(d=>d.test_date>=from28&&d.test_date<=firstWeekEnd);
   const chronic=any28?total28/4:null;
   const acwr=(baseline&&chronic>0)?acute/chronic:null;
   return {acute:any28?acute:null,chronic,acwr,baseline,sessions7};

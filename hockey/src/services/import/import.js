@@ -1475,20 +1475,20 @@ function parseKinexonHockey(rows){
   return {entries,skipped,error:null};
 }
 
-// Combine an existing same-day Kinexon total with a new session (two sessions on one day).
-// Load, exertions and times add up; load/min is re-derived from each session's implied
-// duration (load ÷ load/min) so it stays a true rate.
+// Combine an existing same-day Kinexon total with a new session (two sessions, or two
+// groups, on one day). Load, exertions, times and downs add up; load/min is the
+// LOAD-WEIGHTED average, so a few stray seconds a player spent in the other group's
+// session (tiny load, near-zero load/min) cannot drag their rate down.
 function addKinexonSessions(a,b){
   const sum=k=>(a[k]==null&&b[k]==null)?null:parseFloat(((Number(a[k])||0)+(Number(b[k])||0)).toFixed(2));
-  const dur=x=>(x.kinexon_load!=null&&x.kinexon_load_per_min>0)?x.kinexon_load/x.kinexon_load_per_min:null;
-  const da=dur(a), db=dur(b);
   const out={...b,
     kinexon_load:sum('kinexon_load'), kinexon_exertions:sum('kinexon_exertions'),
     kinexon_skating_min:sum('kinexon_skating_min'), kinexon_gliding_min:sum('kinexon_gliding_min'),
     kinexon_down_on_pads:sum('kinexon_down_on_pads'),
   };
-  out.kinexon_load_per_min=(da!=null&&db!=null&&da+db>0)
-    ? parseFloat((out.kinexon_load/(da+db)).toFixed(2))
+  const wa=a.kinexon_load_per_min!=null?Number(a.kinexon_load)||0:0, wb=b.kinexon_load_per_min!=null?Number(b.kinexon_load)||0:0;
+  out.kinexon_load_per_min=(wa+wb>0)
+    ? parseFloat(((wa*(a.kinexon_load_per_min||0)+wb*(b.kinexon_load_per_min||0))/(wa+wb)).toFixed(2))
     : (b.kinexon_load_per_min??a.kinexon_load_per_min??null);
   out.kinexon_session_type=(a.kinexon_session_type&&b.kinexon_session_type&&a.kinexon_session_type!==b.kinexon_session_type)
     ? `${a.kinexon_session_type} + ${b.kinexon_session_type}` : (b.kinexon_session_type||a.kinexon_session_type||null);
