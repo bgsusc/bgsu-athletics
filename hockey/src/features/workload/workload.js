@@ -741,19 +741,17 @@ function renderKXTrend(){
 // player's numbers when an athlete is picked. Bands are PLACEHOLDERS set from the first
 // Kinexon exports (practice averages ≈160–225 load, 4–7 exertions, 10–12 min skating):
 // adjust KX_CAL_BANDS when the staff settle on their own thresholds.
-// Bands per session type, set from the team's own Kinexon data (Nov 20 – Dec 1, 2026: practice
-// team averages load 162–322, exertions 3–17, skating 10–17 min; games 436–552, 26–29, 23–30 min).
-// Game bands rest on only a few games: revisit after ~10. A day is a GAME when the schedule
-// (src/schedule.js) lists a game that day, or the import was saved as "Game".
+// ONE scale for every day, practice or game ("load is load"): the colour says how much
+// the players did that day. Cut-offs split the team's daily averages from Nov 20 – Dec 3,
+// 2026 (12 sessions, practices and games together) into lightest / middle / heaviest thirds:
+// load 181–565, exertions 3–29, skating 10–31 min. Revisit as the season builds up.
+// Game days are still labelled from the schedule (src/schedule.js); kxDayType() names them.
 const KX_CAL_METRICS=[
   {id:'load',     label:'LOAD',  key:'kinexon_load',        fmt:v=>Math.round(v), name:'Load'},
   {id:'exertions',label:'EXERT', key:'kinexon_exertions',   fmt:v=>v.toFixed(1),  name:'Exertions'},
   {id:'skating',  label:'SKATE', key:'kinexon_skating_min', fmt:v=>kxMmss(v),     name:'Skating', unit:' min'},
 ];
-const KX_CAL_BANDS={
-  Practice:{load:[200,280], exertions:[6,12],  skating:[11,15]},
-  Game:    {load:[450,550], exertions:[24,30], skating:[24,30]},
-};
+const KX_CAL_BANDS={load:[240,400], exertions:[9,20], skating:[13,20]};
 function kxDayType(date, sessions){
   if(gameOn(date)) return 'Game';
   return (sessions||[]).some(s=>/game/i.test(s.kinexon_session_type||''))?'Game':'Practice';
@@ -769,13 +767,12 @@ function renderKXCalendar(){
   const cal=document.getElementById('kx-calendar');
   if(!cal) return;
   const legend=document.getElementById('kx-cal-legend');
-  const bandTxt=t=>KX_CAL_METRICS.map(m=>{const [lo,hi]=KX_CAL_BANDS[t][m.id];return `${m.name} <${lo} / ${lo}–${hi} / >${hi}${m.unit||''}`;}).join(' · ');
+  const bandTxt=KX_CAL_METRICS.map(m=>{const [lo,hi]=KX_CAL_BANDS[m.id];return `${m.name} <${lo} / ${lo}–${hi} / >${hi}${m.unit||''}`;}).join(' · ');
   if(legend) legend.innerHTML=
     `<span style="background:rgba(74,222,128,0.75);border-radius:3px;padding:2px 6px;color:#fff;">LOW</span>`+
     `<span style="background:rgba(252,211,77,0.75);border-radius:3px;padding:2px 6px;color:#1a0a00;">MED</span>`+
     `<span style="background:rgba(248,113,113,0.75);border-radius:3px;padding:2px 6px;color:#fff;">HIGH</span>`+
-    `<span style="margin-left:6px;"><b style="color:var(--tan);">PRACTICE</b> ${bandTxt('Practice')}</span>`+
-    `<span style="margin-left:6px;"><b style="color:#F472B6;">GAME</b> ${bandTxt('Game')}</span>`;
+    `<span style="margin-left:6px;">${bandTxt} · same scale for practices and games</span>`;
   const end=kxSelectedDate();
   if(!end){cal.innerHTML=`<div style="grid-column:1/-1;text-align:center;padding:16px;color:var(--text3);font-family:var(--fm);font-size:11px;">No Kinexon sessions yet.</div>`;return;}
   const all=context.api.getKinexonHockeyDays();
@@ -794,11 +791,10 @@ function renderKXCalendar(){
     const isEnd=date===end;
     const game=gameOn(date);
     const type=kxDayType(date,ss);
-    const bands=KX_CAL_BANDS[type];
     // Goalies barely register exertions, so a goalie's own view leaves that tile out.
     const tiles=has?KX_CAL_METRICS.filter(m=>!(goalieView&&m.id==='exertions')).map(m=>{
       const v=kxAvg(ss.map(s=>s[m.key]));
-      return `<div style="background:${kxBandColor(v,bands[m.id][0],bands[m.id][1])};border-radius:3px;padding:3px 5px;">
+      return `<div style="background:${kxBandColor(v,KX_CAL_BANDS[m.id][0],KX_CAL_BANDS[m.id][1])};border-radius:3px;padding:3px 5px;">
         <div style="font-size:8px;color:rgba(255,255,255,0.7);font-family:var(--fm);">${m.label}</div>
         <div style="font-size:13px;font-family:var(--fh);color:#fff;font-weight:700;">${v!=null?m.fmt(v):'—'}</div>
       </div>`;}).join(''):'';
