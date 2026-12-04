@@ -752,6 +752,9 @@ const KX_CAL_METRICS=[
   {id:'skating',  label:'SKATE', key:'kinexon_skating_min', fmt:v=>kxMmss(v),     name:'Skating', unit:' min'},
 ];
 const KX_CAL_BANDS={load:[240,400], exertions:[9,20], skating:[13,20]};
+// Goalies' Down on Pads per day: thirds of the first 15 goalie-days (Nov 27 – Dec 3, 2026:
+// 48–183 downs). Team view shows the busiest goalie that day (the starter on game days).
+const KX_PADS_BAND=[100,155];
 function kxDayType(date, sessions){
   if(gameOn(date)) return 'Game';
   return (sessions||[]).some(s=>/game/i.test(s.kinexon_session_type||''))?'Game':'Practice';
@@ -772,7 +775,7 @@ function renderKXCalendar(){
     `<span style="background:rgba(74,222,128,0.75);border-radius:3px;padding:2px 6px;color:#fff;">LOW</span>`+
     `<span style="background:rgba(252,211,77,0.75);border-radius:3px;padding:2px 6px;color:#1a0a00;">MED</span>`+
     `<span style="background:rgba(248,113,113,0.75);border-radius:3px;padding:2px 6px;color:#fff;">HIGH</span>`+
-    `<span style="margin-left:6px;">${bandTxt} · same scale for practices and games</span>`;
+    `<span style="margin-left:6px;">${bandTxt} · Down on Pads (goalies) <${KX_PADS_BAND[0]} / ${KX_PADS_BAND[0]}–${KX_PADS_BAND[1]} / >${KX_PADS_BAND[1]} · same scale for practices and games</span>`;
   const end=kxSelectedDate();
   if(!end){cal.innerHTML=`<div style="grid-column:1/-1;text-align:center;padding:16px;color:var(--text3);font-family:var(--fm);font-size:11px;">No Kinexon sessions yet.</div>`;return;}
   const all=context.api.getKinexonHockeyDays();
@@ -781,7 +784,10 @@ function renderKXCalendar(){
   const goalieView=athlete?.pos==='G';
   const lbl=document.getElementById('kx-cal-label');
   if(lbl) lbl.textContent=athlete?`${athlete._canonicalName||athlete.name} · choose "Team average" above for the team view`:'Team averages · pick an athlete above or click a row to filter';
-  const perPlayer=(athlete?[athlete]:context.api.rosterAthletes()).map(a=>context.api.kinexonDaysForAthlete(a,all));
+  const players=athlete?[athlete]:context.api.rosterAthletes();
+  const perPlayer=players.map(a=>context.api.kinexonDaysForAthlete(a,all));
+  const goalieIdx=players.map((a,i)=>a.pos==='G'?i:-1).filter(i=>i>=0);
+  const lastName=a=>{const n=(a._canonicalName||a.name||'').trim().split(/\s+/);return n[n.length-1]||'';};
   const shift=(iso,n)=>{const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
   const today=new Date().toISOString().slice(0,10);
   cal.innerHTML=Array.from({length:14},(_,i)=>shift(end,i-13)).map(date=>{
@@ -798,12 +804,25 @@ function renderKXCalendar(){
         <div style="font-size:8px;color:rgba(255,255,255,0.7);font-family:var(--fm);">${m.label}</div>
         <div style="font-size:13px;font-family:var(--fh);color:#fff;font-weight:700;">${v!=null?m.fmt(v):'—'}</div>
       </div>`;}).join(''):'';
+    // Down on Pads: a goalie's own count, or the busiest goalie of the day in the team view.
+    const padsTile=(()=>{
+      if(!has||(athlete&&!goalieView)) return '';
+      const cands=goalieIdx.map(i=>({a:players[i],v:perPlayer[i].find(d=>d.test_date===date)?.kinexon_down_on_pads}))
+        .filter(x=>x.v!=null&&x.v>0).sort((x,y)=>y.v-x.v);
+      if(!cands.length) return '';
+      const top=cands[0];
+      const who=athlete?'':` · ${lastName(top.a)}`;
+      return `<div title="${athlete?'Down on pads':`Busiest goalie: ${top.a._canonicalName||top.a.name} (${cands.map(c=>`${lastName(c.a)} ${Math.round(c.v)}`).join(', ')})`}" style="background:${kxBandColor(top.v,...KX_PADS_BAND)};border-radius:3px;padding:3px 5px;">
+        <div style="font-size:8px;color:rgba(255,255,255,0.7);font-family:var(--fm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">PADS${who}</div>
+        <div style="font-size:13px;font-family:var(--fh);color:#fff;font-weight:700;">${Math.round(top.v)}</div>
+      </div>`;
+    })();
     const tag=game?`<span style="color:#F472B6;font-weight:700;">GAME</span> ${gameLabel(game)}`:(has?type:'');
     return `<div style="background:${has?'var(--bg2)':'var(--bg)'};border:1px solid ${isEnd?'var(--orange)':game?'rgba(244,114,182,0.45)':date===today?'rgba(254,80,0,0.3)':'var(--border)'};border-radius:var(--r);padding:8px 6px;min-height:118px;${has||game?'':'opacity:0.4;'}">
       <div style="font-family:var(--fh);font-size:9px;color:${isEnd?'var(--orange)':'var(--text3)'};letter-spacing:0.5px;margin-bottom:2px;">${dt.toLocaleDateString('en-US',{weekday:'short'})}</div>
       <div style="font-family:var(--fm);font-size:10px;color:${isEnd?'var(--orange)':'var(--text)'};margin-bottom:2px;font-weight:${isEnd?'700':'400'};">${dt.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</div>
       <div style="font-family:var(--fm);font-size:8px;color:var(--text3);margin-bottom:5px;min-height:10px;overflow-wrap:anywhere;">${tag}${has&&!athlete?` · ${ss.length}`:''}</div>
-      ${has?`<div style="display:flex;flex-direction:column;gap:4px;">${tiles}</div>`:`<div style="font-size:9px;color:var(--text3);font-family:var(--fm);margin-top:8px;">${game?'No Kinexon data':'No session'}</div>`}
+      ${has?`<div style="display:flex;flex-direction:column;gap:4px;">${tiles}${padsTile}</div>`:`<div style="font-size:9px;color:var(--text3);font-family:var(--fm);margin-top:8px;">${game?'No Kinexon data':'No session'}</div>`}
     </div>`;
   }).join('');
 }
@@ -918,6 +937,7 @@ return Object.defineProperties({}, {
   kxDrillsFor: {enumerable:true, configurable:true, get:()=>kxDrillsFor},
   renderKXCalendar: {enumerable:true, configurable:true, get:()=>renderKXCalendar},
   KX_CAL_BANDS: {enumerable:true, configurable:true, get:()=>KX_CAL_BANDS},
+  KX_PADS_BAND: {enumerable:true, configurable:true, get:()=>KX_PADS_BAND},
   kxDayType: {enumerable:true, configurable:true, get:()=>kxDayType},
   kxBandColor: {enumerable:true, configurable:true, get:()=>kxBandColor},
   renderKX: {enumerable:true, configurable:true, get:()=>renderKX},

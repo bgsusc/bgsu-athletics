@@ -220,3 +220,11 @@ test('kinexon: the default session date is the LOCAL date, not tomorrow in UTC',
   const evening=new Date(2026,10,27,21,59);
   assert.equal(api.kxLocalToday(evening),'2026-11-27');
 });
+
+test('kinexon: Down on Pads on the 14-day calendar is coloured on its own goalie scale',async()=>{
+  const {createModule}=await import('../src/features/workload/workload.js');
+  const m=createModule({document:{},window:{},api:{}});
+  const G='rgba(74,222,128,0.75)',Y='rgba(252,211,77,0.75)',R='rgba(248,113,113,0.75)';
+  assert.deepEqual(m.KX_PADS_BAND,[100,155]);
+  assert.deepEqual([48,100,155,183].map(v=>m.kxBandColor(v,...m.KX_PADS_BAND)),[G,Y,Y,R]);
+});
