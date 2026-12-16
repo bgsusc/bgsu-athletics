@@ -5,7 +5,7 @@ import {SPORT as CONFIG} from '../../sport.config.js';
 // The rest of the app keeps using plain table names ("athletes", "test_sessions"...);
 // this wrapper translates them on the real client only. Demo Mode is unaffected.
 export const SPORT=CONFIG.id;
-export const TABLES=Object.fromEntries(['athletes','test_sessions','kpi_history','audit_log'].map(t=>[t,CONFIG.tablePrefix+t]));
+export const TABLES=Object.fromEntries(['athletes','test_sessions','kpi_history','audit_log','catapult_sessions'].map(t=>[t,CONFIG.tablePrefix+t]));
 export const BUCKETS={'athlete-photos':CONFIG.bucket};
 
 const mapTable=t=>{

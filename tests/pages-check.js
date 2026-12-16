@@ -22,7 +22,9 @@ for(const s of registry){
   if(KNOWN[s.id]){SPORTS.push({id:s.id,...KNOWN[s.id]});continue;}
   const {SPORT}=await import(new URL(`../${s.id}/src/sport.config.js`,import.meta.url).href);
   Object.values(SPORT.posFull).forEach(n=>POS_NAMES.add(n));
-  SPORTS.push({id:s.id,features:11,players:SPORT.demoRoster.length});
+  // 11 baseline features; a sport that adds one (e.g. Women's Soccer Workload) has one more folder.
+  const features=fs.readdirSync(path.resolve(import.meta.dirname,'..',s.id,'src','features'),{withFileTypes:true}).filter(d=>d.isDirectory()&&fs.existsSync(path.resolve(import.meta.dirname,'..',s.id,'src','features',d.name,'registration.js'))).length;
+  SPORTS.push({id:s.id,features,players:SPORT.demoRoster.length});
 }
 const DEMO_NAME_SRC=`Demo (${[...POS_NAMES].map(n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')})`;
 const BACKEND=/\.supabase\.(co|in)|\/rest\/v1|\/auth\/v1|\/storage\/v1|\/realtime\/v1/i;

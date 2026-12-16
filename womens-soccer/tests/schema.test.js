@@ -31,9 +31,21 @@ test('kpi_history has the columns the app writes',()=>{
   for(const col of ['athlete_id','athlete_name','metric_key','test_date','value','source']) assert.ok(cols.has(col),`kpi_history.${col}`);
 });
 
+test('catapult_sessions has every column the Workload page saves, and a matching upgrade script',()=>{
+  const cols=columns('catapult_sessions');
+  const saved=['athlete_id','athlete_name','session_date','activity_name','session_type','period_name','duration_min','total_distance_m','hsr_m','sprint_m','player_load','player_load_per_min','max_velocity_ms','accels','decels','source_file','created_by'];
+  for(const col of saved) assert.ok(cols.has(col),`catapult_sessions.${col}`);
+  assert.match(sql,/unique \(athlete_name, session_date, activity_name\)/,'upsert key exists');
+  const upgrade=fs.readFileSync(new URL('../supabase/002_catapult_workload.sql',import.meta.url),'utf8');
+  const tbl=t=>t.match(/create table if not exists public\.wsoc_catapult_sessions \([\s\S]*?\n\);/)[0];
+  assert.equal(tbl(upgrade),tbl(sql),'upgrade script creates the same table as schema.sql');
+  assert.equal((upgrade.match(/has_sport_access\(''womens_soccer''\)/g)||[]).length,5,'all four policies check this sport');
+  assert.doesNotMatch(upgrade.replace(/--[^\n]*/g,''),/drop |service_role|to anon|alter table public\.wsoc_(?!catapult)/i);
+});
+
 test('schema keeps every Women’s Soccer table behind basketball-only RLS and its photo bucket private',()=>{
   for(const t of Object.values(TABLES)) assert.match(sql,new RegExp(`'${t}'`),`${t} in RLS loop`);
-  assert.equal(Object.keys(TABLES).length,4);
+  assert.equal(Object.keys(TABLES).length,5);
   assert.match(sql,/enable row level security/);
   assert.equal((sql.match(new RegExp(`has_sport_access\\(''${SPORT.id}''\\)|has_sport_access\\('${SPORT.id}'\\)`,'g'))||[]).length,8,'every policy checks this sport');
   assert.match(sql,new RegExp(`values \\('${BUCKETS['athlete-photos']}','${BUCKETS['athlete-photos']}', false\\)`));

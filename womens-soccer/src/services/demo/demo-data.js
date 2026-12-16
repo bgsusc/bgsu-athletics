@@ -87,7 +87,46 @@ export function buildDemoTables(today=new Date()) {
       }
     }
   });
-  return {athletes,test_sessions:sessions,kpi_history:history,audit_log:[
+  return {athletes,test_sessions:sessions,kpi_history:history,catapult_sessions:buildDemoCatapult(athletes,today),audit_log:[
     {id:1,changed_at:new Date(today.getTime()-3600e3).toISOString(),athlete_name:athletes[0].canonical_name,action:'update',changed_by:'demo@synthetic.invalid',changed_fields:{fields:['demo (synthetic entry)']}},
   ]};
+}
+
+// Synthetic Catapult GPS sessions for the Workload page: 6 weeks of a weekly in-season
+// pattern (matches Fri + Sun, recovery Mon, training Tue-Thu, Sat off). Own seed, so the
+// rest of the demo data is unchanged. Deliberate edge cases for the ACWR flags: one athlete
+// spikes in the last week, one misses the last week, one has only two weeks of history.
+const GPS={ // per position, a full 90-minute match: distance m, HSR m, sprint m, PlayerLoad, top speed m/s, accels, decels
+  GK:[5200,120,15,520,6.6,20,25],DEF:[8800,600,130,880,8.0,45,55],MID:[9900,800,140,990,7.8,55,60],FWD:[9200,900,220,930,8.4,60,58],
+};
+const DAY_PLAN={0:['Match',1],1:['Recovery',0.35],2:['Training',0.75],3:['Training',0.85],4:['Training',0.5],5:['Match',1]};
+export function buildDemoCatapult(athletes,today=new Date()){
+  const rnd=prng(20261216);
+  const out=[];let id=1;
+  athletes.forEach((a,i)=>{
+    if(NO_TESTING.has(i)) return;
+    const prof=GPS[a.pos]||Object.values(GPS)[0];
+    const q=DEMO_ROSTER[i][1];
+    const starter=q>=0.5;
+    const historyDays=i===11?14:42;
+    for(let ago=1;ago<=historyDays;ago++){
+      if(i===3&&ago<=7) continue;                        // missed the last week (under-loaded)
+      const date=iso(today,ago);
+      const dow=new Date(date+'T12:00:00Z').getUTCDay();
+      const plan=DAY_PLAN[dow];if(!plan) continue;
+      const [type,f]=plan;
+      const minutes=type==='Match'?(starter?Math.round(80+rnd()*10):Math.round(30+rnd()*30)):type==='Recovery'?40:dow===4?55:Math.round(70+rnd()*15);
+      const scale=(type==='Match'?minutes/90:f)*(0.92+q*0.16)*(ago<=8?(i===6?2.3:i===9?1.6:1):1);   // index 6 spikes this week, index 9 a little
+      const n=()=>0.92+rnd()*0.16;
+      const hsrF=type==='Recovery'?0.1:1;
+      out.push({id:id++,athlete_id:a.id,athlete_name:a.canonical_name,session_date:date,
+        activity_name:type==='Match'?'vs Demo Opponent':type,session_type:type,period_name:'Session',duration_min:minutes,
+        total_distance_m:Math.round(prof[0]*scale*n()),hsr_m:Math.round(prof[1]*scale*hsrF*n()),sprint_m:Math.round(prof[2]*scale*hsrF*n()),
+        player_load:+(prof[3]*scale*n()).toFixed(1),player_load_per_min:null,
+        max_velocity_ms:+(prof[4]*(0.9+q*0.1)*(type==='Match'?n():type==='Recovery'?0.7:0.88+rnd()*0.08)).toFixed(2),
+        accels:Math.round(prof[5]*scale*n()),decels:Math.round(prof[6]*scale*n()),source_file:'demo-synthetic.csv'});
+      const r=out[out.length-1];r.player_load_per_min=+(r.player_load/minutes).toFixed(2);
+    }
+  });
+  return out;
 }

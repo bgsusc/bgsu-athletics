@@ -1,0 +1,106 @@
+<div class="content page active" id="page-workload">
+    <!-- BANNER HEADER -->
+    <div style="background:var(--brown);border-radius:var(--r3);padding:14px 22px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      <div>
+        <div style="font-family:var(--fh);font-size:24px;font-weight:900;color:var(--orange);letter-spacing:1px;">BGSU WOMEN’S SOCCER WORKLOAD</div>
+        <div style="font-size:10px;color:var(--tan);font-family:var(--fm);letter-spacing:1.5px;margin-top:2px;">CATAPULT GPS · DISTANCE · HIGH-SPEED RUNNING · SPRINT · PLAYERLOAD™ · ACWR</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+        <label class="wl-lbl">DATE
+          <select id="wl-date" class="wl-sel" data-onchange="renderWorkload()" title="Days with Catapult data, newest first" style="min-width:210px;"></select>
+        </label>
+        <label class="wl-lbl">ACWR ON
+          <select id="wl-metric" class="wl-sel" data-onchange="renderWorkload()" title="Which Catapult measure the acute:chronic ratio and athlete trend use">
+            <option value="player_load">PlayerLoad</option>
+            <option value="total_distance_m">Total distance</option>
+            <option value="hsr_m">High-speed running</option>
+            <option value="sprint_m">Sprint distance</option>
+          </select>
+        </label>
+        <label class="wl-lbl">UNITS
+          <select id="wl-units" class="wl-sel" data-onchange="renderWorkload()">
+            <option value="metric">m · km/h</option>
+            <option value="imperial">yd · mph</option>
+          </select>
+        </label>
+        <button data-onclick="exportWorkloadCsv()" class="btn" style="padding:6px 12px;font-size:10px;" title="Download the selected day as a CSV">⇩ EXPORT CSV</button>
+        <button data-onclick="chooseCatapultFile()" class="btn btn-or" style="padding:6px 12px;font-size:10px;">↑ IMPORT CATAPULT</button>
+        <input type="file" id="wl-file" accept=".csv,.CSV,.xlsx,.XLSX,.xls,text/csv" style="display:none;" data-onchange="handleCatapultFile(event)">
+      </div>
+    </div>
+
+    <div id="wl-notice"></div>
+
+    <!-- IMPORT PREVIEW (shown after a file is chosen, before anything is saved) -->
+    <div class="card" id="wl-import" style="display:none;margin-bottom:16px;">
+      <div class="card-header">
+        <div class="ctitle"><div class="cdot"></div>Catapult import preview</div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" data-onclick="cancelCatapultImport()" style="padding:5px 12px;font-size:10px;">CANCEL</button>
+          <button class="btn btn-or" id="wl-import-save" data-onclick="saveCatapultImport()" style="padding:5px 12px;font-size:10px;">SAVE SESSIONS</button>
+        </div>
+      </div>
+      <div id="wl-import-body" style="padding:4px 0;"></div>
+    </div>
+
+    <!-- DAY SUMMARY -->
+    <div class="kpi-strip" id="wl-kpis"></div>
+
+    <!-- ACWR FLAGS -->
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-header">
+        <div class="ctitle"><div class="cdot"></div>Acute:Chronic Workload Ratio</div>
+        <div id="wl-flag-note" style="font-size:10px;font-family:var(--fm);color:var(--text3);">7-day total ÷ 28-day weekly average · needs 21 days of data</div>
+      </div>
+      <div class="wl-flags" id="wl-flags"></div>
+    </div>
+
+    <!-- ATHLETE SESSION TABLE -->
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-header">
+        <div class="ctitle"><div class="cdot"></div>Athlete Sessions</div>
+        <label class="wl-lbl" style="color:var(--text3);">SORT
+          <select id="wl-sort" class="wl-sel" data-onchange="renderWorkload()">
+            <option value="player_load">PlayerLoad</option>
+            <option value="total_distance_m">Total distance</option>
+            <option value="hsr_m">High-speed running</option>
+            <option value="sprint_m">Sprint distance</option>
+            <option value="max_velocity_ms">Top speed</option>
+            <option value="acwr">ACWR</option>
+            <option value="pos">Position</option>
+            <option value="name">Name</option>
+          </select>
+        </label>
+      </div>
+      <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
+        <table class="wl-tbl" style="min-width:1050px;">
+          <thead id="wl-thead"></thead>
+          <tbody id="wl-tbody"></tbody>
+        </table>
+      </div>
+      <div id="wl-empty" style="display:none;padding:40px;text-align:center;color:var(--text3);font-family:var(--fm);font-size:12px;">
+        No Catapult data yet. Export a session from Catapult OpenField (CSV or Excel) and click ↑ IMPORT CATAPULT.
+      </div>
+    </div>
+
+    <!-- POSITION AVERAGES -->
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-header"><div class="ctitle"><div class="cdot"></div>Position Averages — selected day</div></div>
+      <div style="overflow-x:auto;"><table class="wl-tbl" id="wl-pos" style="min-width:700px;"></table></div>
+    </div>
+
+    <!-- TRENDS -->
+    <div class="wl-charts">
+      <div class="card">
+        <div class="card-header"><div class="ctitle"><div class="cdot"></div>Team Trend — last 28 days</div></div>
+        <div class="wl-chart"><canvas id="wl-team-chart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="ctitle"><div class="cdot"></div>Athlete Load — acute vs chronic</div>
+          <select id="wl-athlete-sel" class="wl-sel" data-onchange="renderWorkloadAthleteChart()" style="min-width:180px;"></select>
+        </div>
+        <div class="wl-chart"><canvas id="wl-athlete-chart"></canvas></div>
+      </div>
+    </div>
+  </div>

@@ -1,0 +1,29 @@
+/* Workload (Catapult): this stylesheet lives inside the feature's ShadowRoot. */
+:host { display: block; min-width: 0; }
+.wl-sel{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:5px 8px;color:var(--text);font-family:var(--fm);font-size:11px;outline:none;color-scheme:dark;cursor:pointer;}
+.wl-lbl{font-size:10px;color:var(--tan);font-family:var(--fm);letter-spacing:1px;display:flex;align-items:center;gap:6px;}
+.wl-tbl{width:100%;border-collapse:collapse;font-size:11px;font-family:var(--fm);}
+.wl-tbl th{background:var(--bg4);color:var(--text3);font-weight:700;font-size:9px;letter-spacing:1px;text-transform:uppercase;padding:7px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--border);}
+.wl-tbl td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap;color:var(--text2);}
+.wl-tbl th:first-child,.wl-tbl td:first-child,.wl-tbl .l{text-align:left;}
+.wl-tbl tr:hover td{background:var(--bg3);}
+.wl-name{color:var(--text);font-weight:700;}
+.wl-acwr{display:inline-block;min-width:42px;text-align:center;padding:2px 6px;border-radius:3px;font-weight:700;}
+.z-high{background:rgba(248,113,113,0.22);color:var(--red);}
+.z-caution{background:rgba(252,211,77,0.22);color:var(--yellow);}
+.z-optimal{background:rgba(74,222,128,0.18);color:var(--green);}
+.z-low{background:rgba(96,165,250,0.2);color:var(--blue);}
+.z-none{color:var(--text3);}
+.wl-hot{color:var(--orange);font-weight:700;}
+.wl-fast{color:var(--green);font-weight:700;}
+.wl-notice{padding:10px 14px;border-radius:var(--r);font-family:var(--fm);font-size:11px;margin-bottom:14px;border:1px solid var(--border2);background:var(--bg3);color:var(--text2);}
+.wl-notice.warn{border-color:var(--yellow);color:var(--yellow);}
+.wl-notice.err{border-color:var(--red);color:var(--red);}
+.wl-flags{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:10px;}
+.wl-flag{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r2);padding:10px 12px;font-family:var(--fm);}
+.wl-flag .n{font-family:var(--fh);font-size:22px;font-weight:900;}
+.wl-flag .t{font-size:9px;letter-spacing:1.2px;text-transform:uppercase;color:var(--text3);}
+.wl-flag .who{font-size:10px;color:var(--text2);margin-top:4px;line-height:1.5;}
+.wl-charts{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.wl-chart{position:relative;height:260px;}
+@media (max-width:1100px){.wl-charts{grid-template-columns:1fr;}.wl-flags{grid-template-columns:repeat(2,1fr);}}

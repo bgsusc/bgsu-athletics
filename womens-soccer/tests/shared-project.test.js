@@ -20,7 +20,7 @@ test('the real client reads and writes only wsoc_ tables and the basketball phot
   for(const t of Object.keys(TABLES)) sb.from(t);
   sb.storage.from('athlete-photos');
   sb.channel('athletes-changes').on('postgres_changes',{event:'*',schema:'public',table:'athletes'},()=>{}).subscribe();
-  assert.deepEqual(raw.calls.filter(c=>c[0]==='from').map(c=>c[1]),['athletes','test_sessions','kpi_history','audit_log'].map(t=>SPORT.tablePrefix+t));
+  assert.deepEqual(raw.calls.filter(c=>c[0]==='from').map(c=>c[1]),['athletes','test_sessions','kpi_history','audit_log','catapult_sessions'].map(t=>SPORT.tablePrefix+t));
   assert.deepEqual(raw.calls.find(c=>c[0]==='bucket'),['bucket',SPORT.bucket]);
   assert.deepEqual(raw.calls.find(c=>c[0]==='on'),['on',SPORT.tablePrefix+'athletes'],'realtime filter mapped');
   assert.throws(()=>sb.from('session_drills'),/no "session_drills" table/,'unknown tables fail loudly instead of reaching another sport');

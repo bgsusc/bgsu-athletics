@@ -1,0 +1,1 @@
+export async function verify(page){await page.locator('#wl-sort').selectOption('hsr_m');await page.locator('#wl-units').selectOption('imperial');await page.locator('#wl-metric').selectOption('total_distance_m');await page.locator('#wl-athlete-sel').selectOption({index:1});await page.locator('#wl-date').selectOption({index:1});}

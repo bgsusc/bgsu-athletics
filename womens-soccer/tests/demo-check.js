@@ -7,7 +7,7 @@ import {sparseDemoNames} from '../src/services/demo/demo-data.js';
 import {createServer} from 'vite';
 import {chromium} from 'playwright-core';
 
-const EXPECTED_FEATURES=11, PORT=5185, ORIGIN=`http://127.0.0.1:${PORT}`;
+const EXPECTED_FEATURES=12, PORT=5185, ORIGIN=`http://127.0.0.1:${PORT}`;
 const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const SPARSE_NAMES=sparseDemoNames();
 const SPARSE=new RegExp(`(${SPARSE_NAMES.map(n=>esc(n.replace(/^Demo /,''))).join('|')})`);

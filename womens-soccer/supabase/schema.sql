@@ -51,6 +51,23 @@ create table if not exists public.wsoc_kpi_history (
   created_at timestamptz default now()
 );
 
+-- ── Catapult GPS workload: one row per athlete + date + Catapult activity (Workload page)
+create table if not exists public.wsoc_catapult_sessions (
+  id bigint generated always as identity primary key,
+  athlete_id bigint references public.wsoc_athletes(id) on delete set null,
+  athlete_name text not null,
+  session_date date not null,
+  activity_name text not null default '',
+  session_type text, period_name text,
+  duration_min numeric, total_distance_m numeric, hsr_m numeric, sprint_m numeric,
+  player_load numeric, player_load_per_min numeric, max_velocity_ms numeric,
+  accels integer, decels integer,
+  source_file text, created_by text,
+  created_at timestamptz default now(),
+  unique (athlete_name, session_date, activity_name)
+);
+create index if not exists wsoc_catapult_sessions_date on public.wsoc_catapult_sessions (session_date);
+
 -- ── Change history (columns match what the app writes; see Hockey's open audit-log issue)
 create table if not exists public.wsoc_audit_log (
   id bigint generated always as identity primary key,
@@ -66,15 +83,15 @@ create table if not exists public.wsoc_audit_log (
 do $$
 declare t text;
 begin
-  foreach t in array array['wsoc_athletes','wsoc_test_sessions','wsoc_kpi_history','wsoc_audit_log'] loop
+  foreach t in array array['wsoc_athletes','wsoc_test_sessions','wsoc_kpi_history','wsoc_audit_log','wsoc_catapult_sessions'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('create policy wsoc_select on public.%I for select to authenticated using ((select private.has_sport_access(''womens_soccer'')))', t);
     execute format('create policy wsoc_insert on public.%I for insert to authenticated with check ((select private.has_sport_access(''womens_soccer'')))', t);
   end loop;
-  foreach t in array array['wsoc_athletes','wsoc_test_sessions','wsoc_kpi_history'] loop
+  foreach t in array array['wsoc_athletes','wsoc_test_sessions','wsoc_kpi_history','wsoc_catapult_sessions'] loop
     execute format('create policy wsoc_update on public.%I for update to authenticated using ((select private.has_sport_access(''womens_soccer''))) with check ((select private.has_sport_access(''womens_soccer'')))', t);
   end loop;
-  foreach t in array array['wsoc_athletes','wsoc_test_sessions'] loop
+  foreach t in array array['wsoc_athletes','wsoc_test_sessions','wsoc_catapult_sessions'] loop
     execute format('create policy wsoc_delete on public.%I for delete to authenticated using ((select private.has_sport_access(''womens_soccer'')))', t);
   end loop;
 end $$;
