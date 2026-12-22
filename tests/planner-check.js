@@ -24,6 +24,23 @@ try{
   assert.equal(await page.locator('tr.ex').count(),8,'example plan: 4 lifts + 4 BBB rows');
   await shot('board');
 
+  // Pick a preset straight from the Plan menu; an unchanged one is replaced by the next pick, an edited one is kept.
+  const planMenu=page.locator('[data-ui="plan"]'),saved=()=>planMenu.locator('optgroup[label="Your plans"] option').allInnerTexts();
+  await planMenu.selectOption('preset:cowboy-squat');assert.equal(await page.locator('tr.ex').count(),3);
+  await planMenu.selectOption('preset:jugg-10');assert.equal(await cell(0,0).inputValue(),'5x10 @60%TM');
+  assert.deepEqual((await saved()).sort(),['10s wave (4 weeks)','Example: 5/3/1 Boring But Big']);
+  await cell(0,0).fill('5x10 @62%TM');await planMenu.selectOption('preset:jugg-full');assert.equal((await saved()).length,3);
+  // Four weeks side by side, then the next four, then one week set by set.
+  await page.locator('[data-view="sheet"]').click();assert.equal(await page.locator('.prog .week').count(),4);
+  const first=page.locator('.prog-ex').first().locator('td');
+  assert.match(await first.nth(1).innerText(),/3 × 10[\s\S]*60\.8%[\s\S]*180 lb[\s\S]*Heaviest 180 lb[\s\S]*▲ 20 lb/);
+  assert.equal(await page.evaluate(()=>{const w=document.querySelector('.board-wrap');return w.scrollWidth<=w.clientWidth;}),true,'four weeks fit without scrolling');await shot('weeks');
+  await page.getByRole('button',{name:'Later'}).click();assert.match(await page.locator('.prog .week').first().innerText(),/8s Accum/);
+  await page.locator('[data-act="settings"]').click();await page.locator('[data-f="lift-max"]').first().fill('400');assert.match(await first.first().innerText(),/235 lb/);
+  await page.locator('[data-f="lift-max"]').first().fill('300');await page.locator('[data-act="settings"]').click();
+  await page.selectOption('[data-ui="week"]','0');assert.equal(await page.locator('.prog').count(),0);assert.match(await page.locator('.sheet-ex').first().innerText(),/54%/);
+  await page.locator('[data-view="board"]').click();
+
   // A blank board: type sets, see numbers and week-to-week change, fill, undo.
   await page.locator('[data-act="new"]').click();await page.selectOption('#new-kind','blank');
   await page.fill('dialog [name="name"]','Off-season block 1');await page.fill('dialog [name="days"]','1');await page.locator('dialog [type="submit"]').click();
@@ -62,7 +79,7 @@ try{
   assert.equal(await page.locator('[data-f="plan-name"]').inputValue(),'Off-season block 1');assert.equal(await cell(0,3).inputValue(),'3x5 @60%');
 
   // Entry sheet, CSV, export -> import.
-  await page.locator('[data-view="sheet"]').click();assert.match(await page.locator('.sheet-ex').first().innerText(),/70%[\s\S]*210 lb/);await shot('sheet');
+  await page.locator('[data-view="sheet"]').click();assert.match(await page.locator('.prog-ex').first().innerText(),/70%[\s\S]*210 lb/);await shot('sheet');
   let [dl]=await Promise.all([page.waitForEvent('download'),page.locator('[data-act="csv"]').click()]);assert.equal(dl.suggestedFilename(),'Off-season-block-1.csv');
   [dl]=await Promise.all([page.waitForEvent('download'),page.locator('[data-act="export"]').click()]);
   const file=await dl.path();fs.copyFileSync(file,'test-results/plan.json');
@@ -80,9 +97,9 @@ try{
   await page.locator('[data-act="settings"]').click();await page.locator('[data-f="lift-max"]').first().fill('400');await shot('settings');
   assert.match(await meta(0,1),/290 lb/);
   await page.locator('[data-act="help"]').click();assert.match(await page.locator('dialog').innerText(),/APRE adjustments/);await shot('help');await page.locator('dialog [data-act="close"]').click();
-  const before=await page.locator('[data-ui="plan"] option').count();
+  const before=(await saved()).length;
   await page.locator('[data-act="del-plan"]').click();await page.locator('dialog [type="submit"]').click();
-  assert.equal(await page.locator('[data-ui="plan"] option').count(),before-1);
+  assert.equal((await saved()).length,before-1);
   await page.locator('[data-act="settings"]').click();
   await page.setViewportSize({width:390,height:800});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no page overflow on a phone');await shot('phone');

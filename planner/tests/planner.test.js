@@ -5,7 +5,7 @@ import {cellTotals,weekTotals,avgIntensity,compareIndex,change,isJump,rmFactor} 
 import {progressText,deloadText,fillRight} from '../src/progress.js';
 import {PRESETS,SPLITS} from '../src/presets.js';
 import {newPlan,newExercise,normalizePlan,applyPreset,planFromPreset,addWeek,createStore,EXERCISES,CATEGORIES} from '../src/store.js';
-import {sheetWeek,planCsv} from '../src/sheet.js';
+import {sheetWeek,planCsv,groupSets} from '../src/sheet.js';
 
 const plan=(over={})=>({...newPlan({weeks:4,days:1}),...over});
 const squat={id:'x',lift:'squat',category:'Squat',cells:[]};           // example max 300
@@ -128,6 +128,12 @@ test('entry sheet converts to true 1RM and CSV is spreadsheet-safe',()=>{
   const e=sheetWeek(p,0)[0].exercises[0];assert.deepEqual(e.sets.map(s=>[s.reps,s.pct,s.weight]),[['5','58.5%','175 lb'],['5','67.5%','205 lb'],['5+','76.5%','230 lb']]);
   p.days[0].exercises[0].name='=HYPERLINK("x")';p.days[0].exercises[0].cells[0]='5x5 @75\nhuh';
   const csv=planCsv(p);assert.match(csv,/"'=HYPERLINK\(""x""\)"/);assert.match(csv,/Check this cell/);
+});
+test('side-by-side weeks group equal sets and keep empty weeks',()=>{
+  const p=planFromPreset(PRESETS.find(x=>x.id==='jugg-10'),SPLITS[1],'T'),e=sheetWeek(p,1)[0].exercises[0];
+  assert.deepEqual(groupSets(e.sets).map(g=>[g.count,g.reps,g.pct,g.weight]),[[1,'5','49.5%','150 lb'],[1,'5','56.3%','170 lb'],[3,'10','60.8%','180 lb']]);
+  assert.deepEqual(groupSets([]),[]);
+  p.days[0].exercises[0].cells[2]='';assert.equal(sheetWeek(p,2)[0].exercises.length,0);assert.equal(sheetWeek(p,2,true)[0].exercises.length,1);
 });
 test('weeks stay aligned with cells',()=>{
   const p=plan();p.days[0].exercises[0].cells=['a','b','c','d'];addWeek(p,{label:'x',type:'load'},2,1);
