@@ -1,7 +1,8 @@
 # CLAUDE.md
 
 BGSU Athletics dashboards: a portal (repo root) plus one independent Vite / vanilla-JS
-app per sport (17: every folder listed in `src/sports.js`), deployed together to GitHub Pages.
+app per sport (17: every folder listed in `src/sports.js`), deployed together to GitHub Pages. `planner/` (Program Planner) is a coach tool, not a sport:
+it is listed under `tools` in `src/sports.js`, has no sign-in, Supabase or athlete data.
 
 - Live: https://bgsusc.github.io/bgsu-athletics/ (`/<sport-folder>/`; add `#demo` for synthetic Demo Mode)
 - Repo: https://github.com/bgsusc/bgsu-athletics (branch `main`)
@@ -28,6 +29,7 @@ npm run build         # dist/ (portal) + dist/<sport>/ for each sport
 npm run preview       # serve dist/ at http://127.0.0.1:5171/
 npm run test:all      # portal tests, build, portal browser checks, every sport's unit tests
 node tests/pages-check.js            # built site under /bgsu-athletics/, every demo, all features
+node tests/planner-check.js           # Program Planner in a real browser (built site)
 npm run test:demo --prefix hockey    # per-sport Demo Mode browser check (same for every sport)
 npm run new-sport -- <sport_id>      # generate a sport from the Men's Basketball baseline (tools/new-sport.mjs)
 ```

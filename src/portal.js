@@ -30,13 +30,23 @@ export function renderCards(sports){
       <span class="sport-action">Open dashboard <span aria-hidden="true">→</span></span>
     </a>`).join('');
 }
-export async function startPortal(root,registry,{fetchFn=(...a)=>fetch(...a)}={}){
+export function renderTools(tools){
+  return tools.map(t=>`<a class="tool-card" href="${escapeHtml(t.path)}" data-tool="${escapeHtml(t.id)}">
+      <span class="tool-icon">${t.icon||''}</span>
+      <span class="tool-text"><span class="tool-name">${escapeHtml(t.name)}</span><span class="sport-desc">${escapeHtml(t.description||'')}</span></span>
+      <span class="sport-action">Open <span aria-hidden="true">→</span></span>
+    </a>`).join('');
+}
+export async function startPortal(root,registry,{fetchFn=(...a)=>fetch(...a),tools=[]}={}){
   root.innerHTML=`<main class="portal"><header class="portal-head"><div class="portal-mark">BGSU</div><div class="portal-title"><h1>Athletics Performance</h1><p>Select a sport to open its dashboard.</p></div><nav class="account-bar" id="account-bar" aria-label="Account"></nav></header>
     <section class="account-panel" id="account-panel" hidden aria-live="polite"></section>
+    <section class="tool-list" id="tool-list" aria-label="Coach tools" hidden></section>
     <section class="sport-grid" id="sport-grid" aria-live="polite"><p class="portal-status">Loading sports…</p></section>
     <footer class="portal-foot">Bowling Green State University · Strength &amp; Conditioning</footer></main>`;
   const grid=root.querySelector('#sport-grid');
-  const sports=await availableSports(registry,fetchFn);
+  const [sports,ready]=await Promise.all([availableSports(registry,fetchFn),availableSports(tools,fetchFn)]);
+  const toolList=root.querySelector('#tool-list');
+  if(ready.length&&toolList){toolList.innerHTML=renderTools(ready);toolList.hidden=false;}
   grid.innerHTML=sports.length?renderCards(sports):'<p class="portal-status">No sport dashboards are currently available.</p>';
   return sports;
 }

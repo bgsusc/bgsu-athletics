@@ -44,6 +44,10 @@ npm.cmd run test:browser   # needs Chrome (BGSU_BROWSER to override); runs again
 npm.cmd run test:all       # everything plus both sport suites
 ```
 
+## Program Planner (`planner/`)
+
+A whiteboard for laying out a mesocycle before entering it in TeamBuildr: exercises down the side, weeks across the top, sets typed as shorthand (`5x5 @75`). It shows volume load, average intensity and week-to-week change, and includes 5/3/1, APRE, Dan Baker, Mladen Jovanović, Juggernaut and general presets. Registered under `tools` in `src/sports.js`. No sign-in and no database: plans stay in the coach's browser, with Export/Import files for backup. See `planner/HANDOVER.md`.
+
 ## Production configuration still required
 
 - Per-sport Supabase URL and anon key (build-time `VITE_SUPABASE_*` in each sport's environment). None is committed.

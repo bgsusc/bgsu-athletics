@@ -10,6 +10,13 @@ h1{margin:0;font:800 clamp(28px,5vw,44px) 'Barlow Condensed',sans-serif;letter-s
 .sport-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:20px}
 .sport-card{display:flex;flex-direction:column;gap:10px;padding:28px;background:linear-gradient(160deg,var(--bg3),var(--bg2));border:1px solid var(--brown);border-radius:14px;color:inherit;text-decoration:none;transition:transform .15s,border-color .15s,box-shadow .15s}
 .sport-card:hover,.sport-card:focus-visible{transform:translateY(-3px);border-color:var(--orange);box-shadow:0 10px 30px rgba(254,80,0,.18);outline:none}
+/* Coach tools: a wide row above the sports, not a sport card */
+.tool-list{display:grid;gap:12px}
+.tool-card{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:18px 24px;background:var(--bg2);border:1px solid var(--orange);border-radius:14px;color:inherit;text-decoration:none}
+.tool-card:hover,.tool-card:focus-visible{background:var(--bg3);outline:none;box-shadow:0 10px 30px rgba(254,80,0,.18)}
+.tool-icon{width:44px;height:44px;color:var(--orange)}.tool-icon svg{width:100%;height:100%}
+.tool-text{flex:1;min-width:200px;display:flex;flex-direction:column;gap:2px}
+.tool-name{font:800 26px 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:1px}
 .sport-icon{width:64px;height:64px;color:var(--orange)}
 .sport-icon svg{width:100%;height:100%}
 .sport-name{font:800 32px 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:1px}

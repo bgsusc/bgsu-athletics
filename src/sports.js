@@ -37,3 +37,10 @@ export const sports=[
   {id:'womens-tennis',name:'Women\'s Tennis',description:'Weekly force plate jumps and readiness, speed, agility, conditioning and strength.',icon:tennisIcon,path:'womens-tennis/',enabled:true,order:16},
   {id:'womens-track-field',name:'Women\'s Track & Field',description:'Weekly force plate jumps and readiness, speed, power and strength testing by event group.',icon:trackIcon,path:'womens-track-field/',enabled:true,order:17}
 ];
+
+// Coach tools that are not a sport: no athlete data, no sign-in, not part of sport access.
+// Built, tested and served exactly like a sport folder.
+const plannerIcon='<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="10" width="48" height="36" rx="3"/><path d="M18 38v-6M28 38V28M38 38V23M48 38V18M22 56l4-10M42 56l-4-10"/></svg>';
+export const tools=[
+  {id:'planner',name:'Program Planner',description:'Lay out a mesocycle, see volume and intensity week to week, and start from 5/3/1, APRE, Dan Baker, Mladen Jovanović and Juggernaut presets.',icon:plannerIcon,path:'planner/',enabled:true,order:1}
+];

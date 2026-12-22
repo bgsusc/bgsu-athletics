@@ -125,6 +125,11 @@ jobs:
           BGSU_BROWSER: /usr/bin/google-chrome
         run: node tests/pages-check.js
 
+      - name: Program Planner browser check
+        env:
+          BGSU_BROWSER: /usr/bin/google-chrome
+        run: node tests/planner-check.js
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3

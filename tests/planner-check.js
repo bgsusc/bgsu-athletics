@@ -1,0 +1,92 @@
+// Program Planner in a real browser, from the built dist/ (run `npm run build` first).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {preview} from 'vite';
+import {chromium} from 'playwright-core';
+
+assert.ok(fs.existsSync('dist/planner/index.html'),'run npm run build first');
+const port=Number(process.env.PORT||5176),origin=`http://127.0.0.1:${port}`;
+const server=await preview({root:process.cwd(),appType:'mpa',preview:{host:'127.0.0.1',port,strictPort:true}});
+let browser;
+try{
+  browser=await chromium.launch({executablePath:process.env.BGSU_BROWSER||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-sandbox']});
+  const context=await browser.newContext({viewport:{width:1440,height:950},acceptDownloads:true}),errors=[],external=[];
+  await context.route('**/*',r=>{const u=new URL(r.request().url());if(['127.0.0.1'].includes(u.hostname)||/^(data|blob):/.test(u.protocol))return r.continue();external.push(u.hostname);return r.abort();});
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+  fs.mkdirSync('test-results',{recursive:true});
+  const shot=n=>page.screenshot({path:`test-results/planner-${n}.png`});
+  const meta=(ex,w)=>page.locator('tr.ex').nth(ex).locator('.meta').nth(w).innerText();
+  const cell=(ex,w)=>page.locator('tr.ex').nth(ex).locator('textarea').nth(w);
+
+  // Portal card opens it.
+  await page.goto(origin+'/');await page.locator('[data-tool="planner"]').click();await page.waitForSelector('.board');
+  assert.equal(new URL(page.url()).pathname,'/planner/');
+  assert.equal(await page.locator('tr.ex').count(),8,'example plan: 4 lifts + 4 BBB rows');
+  await shot('board');
+
+  // A blank board: type sets, see numbers and week-to-week change, fill, undo.
+  await page.locator('[data-act="new"]').click();await page.selectOption('#new-kind','blank');
+  await page.fill('dialog [name="name"]','Off-season block 1');await page.fill('dialog [name="days"]','1');await page.locator('dialog [type="submit"]').click();
+  await page.locator('[data-f="name"]').first().fill('Back Squat');
+  assert.equal(await page.locator('[data-f="lift"]').first().inputValue(),'squat');
+  await cell(0,0).click();await page.keyboard.type('5x5 @70');
+  assert.match(await meta(0,0),/210 lb[\s\S]*5,250 lb[\s\S]*70% avg/);
+  await cell(0,1).click();await page.keyboard.type('5x5 @90');
+  assert.match(await meta(0,1),/⚠ ▲ 29%/);
+  await cell(0,1).fill('5x5 @');assert.match(await meta(0,1),/Can’t read/);
+  await page.selectOption('[data-f="week-type"][data-w="3"]','deload');
+  await page.locator('[data-act="fill"]').click();await page.locator('dialog [type="submit"]').click();
+  assert.deepEqual(await page.locator('tr.ex textarea').evaluateAll(n=>n.map(x=>x.value)),['5x5 @70','5x5 @72.5%','5x5 @75%','3x5 @60%']);
+  await page.locator('#undo').click();assert.equal(await cell(0,1).inputValue(),'5x5 @');
+  await page.locator('#redo').click();assert.equal(await cell(0,1).inputValue(),'5x5 @72.5%');
+
+  // Tab from one cell to the next keeps typing where the coach is; Alt+arrows move too.
+  await cell(0,0).click();await page.keyboard.press('Alt+ArrowRight');await page.keyboard.press('Alt+ArrowRight');
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.w),'2');
+  // Click straight from a renamed field into a cell: focus survives the redraw.
+  await page.locator('[data-f="week-label"]').first().fill('Intro');await cell(0,1).click();await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(()=>`${document.activeElement.dataset.f}${document.activeElement.dataset.w}`),'cell1');
+
+  // Presets: apply, save own, use it.
+  await page.locator('[data-act="add-ex"]').click();await page.keyboard.type('Bench Press');
+  await page.locator('[data-act="preset"]').nth(1).click();assert.equal(await page.locator('#preset-select option[value="cowboy-squat"]').count(),0);await page.selectOption('#preset-select','apre6');await shot('preset');await page.locator('dialog [type="submit"]').click();
+  assert.match(await cell(1,0).inputValue(),/6\+ @100%6RM/);
+  await page.locator('select[data-act="ex"]').first().selectOption('save');await page.fill('dialog [name="name"]','My wave');await page.locator('dialog [type="submit"]').click();
+  await page.locator('[data-act="preset"]').nth(1).click();await page.locator('#preset-select').selectOption({label:'My wave'});await page.locator('dialog [type="submit"]').click();
+  assert.equal(await cell(1,0).inputValue(),'5x5 @70');
+
+  // Scope, metric, reload keeps the plan.
+  await page.selectOption('#scope','cat:Squat');await page.selectOption('#metric','rel');
+  assert.match(await page.locator('[data-sum="vol"]').first().innerText(),/1,750/);
+  await page.reload();await page.waitForSelector('.board');
+  assert.equal(await page.locator('[data-f="plan-name"]').inputValue(),'Off-season block 1');assert.equal(await cell(0,3).inputValue(),'3x5 @60%');
+
+  // Entry sheet, CSV, export -> import.
+  await page.locator('[data-view="sheet"]').click();assert.match(await page.locator('.sheet-ex').first().innerText(),/70%[\s\S]*210 lb/);await shot('sheet');
+  let [dl]=await Promise.all([page.waitForEvent('download'),page.locator('[data-act="csv"]').click()]);assert.equal(dl.suggestedFilename(),'Off-season-block-1.csv');
+  [dl]=await Promise.all([page.waitForEvent('download'),page.locator('[data-act="export"]').click()]);
+  const file=await dl.path();fs.copyFileSync(file,'test-results/plan.json');
+  await page.setInputFiles('#file','test-results/plan.json');
+  await page.waitForFunction(()=>/imported/.test(document.querySelector('[data-f="plan-name"]').value));
+  await page.setInputFiles('#file',{name:'x.json',mimeType:'application/json',buffer:Buffer.from('{"a":1}')});
+  await page.waitForSelector('dialog[open]');assert.match(await page.locator('dialog').innerText(),/not a Program Planner plan/);await page.locator('dialog [data-act="close"]').click();
+  // Text from a plan file is shown as text, never run as HTML.
+  const evil=JSON.parse(fs.readFileSync('test-results/plan.json','utf8'));evil.name='<img src=x onerror=window.pwned=1>';evil.weeks[0].label=evil.name.slice(0,40);evil.days[0].name=evil.name;evil.days[0].exercises[0].name=evil.name;evil.days[0].exercises[0].cells[0]=evil.name;
+  await page.setInputFiles('#file',{name:'e.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(evil))});await page.waitForTimeout(200);
+  await page.locator('[data-view="board"]').click();await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(()=>window.pwned),undefined);assert.equal(await page.locator('main img').count(),0);
+
+  // Settings change the numbers; help opens; delete asks first; phone width does not overflow the page.
+  await page.locator('[data-act="settings"]').click();await page.locator('[data-f="lift-max"]').first().fill('400');await shot('settings');
+  assert.match(await meta(0,1),/290 lb/);
+  await page.locator('[data-act="help"]').click();assert.match(await page.locator('dialog').innerText(),/APRE adjustments/);await shot('help');await page.locator('dialog [data-act="close"]').click();
+  const before=await page.locator('[data-ui="plan"] option').count();
+  await page.locator('[data-act="del-plan"]').click();await page.locator('dialog [type="submit"]').click();
+  assert.equal(await page.locator('[data-ui="plan"] option').count(),before-1);
+  await page.locator('[data-act="settings"]').click();
+  await page.setViewportSize({width:390,height:800});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no page overflow on a phone');await shot('phone');
+  await page.setViewportSize({width:1440,height:950});await page.locator('a[href="../"]').click();await page.waitForSelector('.sport-card');await shot('portal');
+  assert.deepEqual(errors,[]);assert.deepEqual([...new Set(external)].filter(h=>!/^fonts\.(googleapis|gstatic)\.com$/.test(h)),[],'nothing is sent anywhere');
+  console.log('PASS Program Planner browser check');
+}finally{await browser?.close();await new Promise(r=>server.httpServer.close(r));}
