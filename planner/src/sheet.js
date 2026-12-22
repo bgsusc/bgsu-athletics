@@ -4,14 +4,24 @@ import {cellTotals} from './metrics.js';
 import {formatRep,formatLoad} from './parse.js';
 
 export const pctText=p=>`${Math.round(p*1000)/10}%`;
-export function sheetWeek(plan,w){
+// `all` keeps exercises with nothing planned that week, so weeks line up side by side.
+export function sheetWeek(plan,w,all=false){
   return plan.days.map(d=>({name:d.name,exercises:d.exercises.map(e=>{
     const t=cellTotals(e.cells[w]||'',plan,e);
     return {tag:e.tag,name:e.name||'Unnamed exercise',unread:t.errors?e.cells[w]:'',sets:t.resolved.map((s,i)=>({n:i+1,reps:formatRep(s.rep,s.measure,s.each),
       pct:s.pct!==null&&!s.estimated&&s.load?.kind==='pct'?pctText(s.pct):'',
       weight:s.weight!==null?`${Math.round(s.weight*10)/10} ${plan.unit}${s.estimated?' est.':''}`:'',
       other:s.load&&['rpe','bw'].includes(s.load.kind)?formatLoad(s.load,[s.load.value]):'',note:s.note}))};
-  }).filter(e=>e.sets.length||e.unread)}));
+  }).filter(e=>all||e.sets.length||e.unread)}));
+}
+// Neighbouring sets that are the same become one line: 5 x 10.
+export function groupSets(sets){
+  const out=[];
+  for(const {n,...s} of sets){
+    const last=out.at(-1);
+    if(last&&Object.keys(s).every(k=>last[k]===s[k]))last.count++;else out.push({...s,count:1});
+  }
+  return out;
 }
 // Text cells starting with = + - @ are prefixed so a spreadsheet does not run them as formulas.
 const csv=v=>{let s=String(v);if(/^[=+\-@\t]/.test(s))s=`'${s}`;return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;};

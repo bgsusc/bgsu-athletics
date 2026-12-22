@@ -63,6 +63,13 @@ thead tr:first-child .deload{background:var(--deload)}thead tr:first-child .test
 .sheet-day{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:12px;overflow-x:auto}
 .sheet-day h3{font-size:20px;color:var(--orange-ink)}.sheet-ex{margin-top:12px;break-inside:avoid}.sheet-ex h4{font-size:17px;margin-bottom:4px}
 .sheet-ex table{border-collapse:collapse;font-variant-numeric:tabular-nums}.sheet-ex th,.sheet-ex td{border:1px solid var(--line);padding:4px 10px;text-align:center;font-size:14px}.sheet-ex th{text-align:left;background:var(--soft);font-weight:600;white-space:nowrap}
+/* Weeks side by side */
+.prog{width:100%;table-layout:fixed}.prog .side{width:210px;min-width:210px;max-width:210px}.prog .week{width:auto;min-width:215px}
+.prog thead tr:first-child th{height:auto;font:700 20px 'Barlow Condensed',sans-serif}
+.prog-ex .side{font-weight:600;font-size:16px}.day-name{position:sticky;left:8px;font:700 18px 'Barlow Condensed',sans-serif}
+.prog .prog-cell{padding:8px 10px;font-variant-numeric:tabular-nums}.prog-cell.deload{background:var(--deload)}.prog-cell.test{background:var(--test)}
+.prog-cell ul{list-style:none;margin:0 0 6px;padding:0;font-size:15px}.prog-cell li{display:flex;flex-wrap:wrap;gap:0 10px;padding:1px 0}.prog-cell li>b{min-width:56px}.prog-cell .wt{margin-left:auto;font-weight:600}.prog-cell em{flex-basis:100%;font-size:12px;color:var(--ink2)}
+.prog-meta{border-top:1px solid var(--line);padding-top:5px;font-size:12px;color:var(--ink2)}.prog-meta b{color:var(--ink);font-weight:600}
 /* Dialogs */
 dialog{border:0;border-radius:10px;padding:20px 22px;width:min(640px,calc(100vw - 24px));max-height:88vh;color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.3)}dialog::backdrop{background:rgba(36,24,18,.5)}
 dialog h2{font-size:24px;margin-bottom:12px}dialog h3{font-size:18px;margin-top:16px}
@@ -71,5 +78,6 @@ dialog form>label,#new-preset>label{display:flex;margin-bottom:10px}dialog form>
 .scroll{overflow-x:auto}.preset-info table{border-collapse:collapse}.preset-info th,.preset-info td{padding:3px 12px 3px 0;text-align:left;white-space:nowrap;vertical-align:top}
 .help{border-collapse:collapse;font-size:14px;width:100%}.help td,.help th{padding:4px 8px 4px 0;border-bottom:1px solid var(--line);text-align:left}code{font-weight:600}
 .dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
-@media(max-width:700px){main{padding:12px}.side{width:190px;min-width:190px;max-width:190px}.ex-opts{flex-wrap:wrap}.week{min-width:150px}.top{padding:10px 12px}.save{margin-left:0;order:9;width:100%}}
+@media(max-width:700px){.prog .side{width:120px;min-width:120px;max-width:120px}main{padding:12px}.side{width:190px;min-width:190px;max-width:190px}.ex-opts{flex-wrap:wrap}.week{min-width:150px}.top{padding:10px 12px}.save{margin-left:0;order:9;width:100%}}
 @media print{@page{size:landscape;margin:10mm}body{background:#fff}.top,.plan-bar,.settings,.sheet-bar,.btn,.add-row,.add-week,.week-tools select,.ex-opts{display:none!important}main{padding:0}.board-wrap{overflow:visible;max-height:none;border:0}.board .side,.board th{position:static}.board{zoom:.62}.sheet-day{border:0;padding:0}*{print-color-adjust:exact}}
+@media print{.prog.board{zoom:.8;width:100%;min-width:0!important}.prog .week,.prog .side{min-width:0}.prog-ex{break-inside:avoid}.prog *{print-color-adjust:exact;-webkit-print-color-adjust:exact}}

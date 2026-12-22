@@ -3,7 +3,7 @@ import {cellTotals,weekTotals,avgIntensity,METRICS,compareIndex,change,isJump} f
 import {fillRight} from './progress.js';
 import {PRESETS,SPLITS,APRE_TABLE} from './presets.js';
 import {CATEGORIES,WEEK_TYPES,EXERCISES,MAX_WEEKS,uid,newExercise,newPlan,normalizePlan,createStore,applyPreset,addWeek,planFromPreset} from './store.js';
-import {sheetWeek,planCsv,pctText} from './sheet.js';
+import {sheetWeek,planCsv,pctText,groupSets} from './sheet.js';
 
 const app=document.getElementById('planner-app');
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -15,7 +15,7 @@ const store=createStore(localStorage);
 let plan=(store.last()&&store.get(store.last()))||store.get(store.list()[0]?.id)||null;
 const firstVisit=!plan;
 if(!plan)plan=planFromPreset(PRESETS.find(p=>p.id==='531-bbb'),SPLITS[0],'Example: 5/3/1 Boring But Big');
-const ui={view:'board',scope:'all',metric:'vl',week:0,settings:false};
+const ui={view:'board',scope:'all',metric:'vl',week:'r0',settings:false,fresh:''};
 let undo=[],redo=[],lastKey=null,lastJson=JSON.stringify(plan),saveError='';
 
 // ── Editing, saving, undo ──
@@ -27,7 +27,7 @@ function persist(){
 // Call after changing `plan`. Repeated edits of the same field (key) are one undo step.
 function touched(key=null){
   if(key===null||key!==lastKey){undo.push(lastJson);if(undo.length>100)undo.shift();}
-  redo=[];lastKey=key;persist();lastJson=JSON.stringify(plan);
+  redo=[];ui.fresh='';lastKey=key;persist();lastJson=JSON.stringify(plan);
   $('#undo').disabled=false;$('#redo').disabled=true;
 }
 function edit(fn){fn();touched();render();}
@@ -35,7 +35,7 @@ function travel(from,to){
   if(!from.length)return;
   to.push(lastJson);plan=normalizePlan(JSON.parse(from.pop()));lastJson=JSON.stringify(plan);lastKey=null;persist();render();
 }
-function openPlan(p){plan=p;undo=[];redo=[];lastKey=null;lastJson=JSON.stringify(plan);ui.scope='all';ui.week=0;render();}
+function openPlan(p){plan=p;undo=[];redo=[];lastKey=null;lastJson=JSON.stringify(plan);ui.scope='all';ui.week='r0';ui.fresh='';render();}
 const find=id=>{for(const d of plan.days){const i=d.exercises.findIndex(e=>e.id===id);if(i>=0)return {day:d,i,ex:d.exercises[i]};}return null;};
 const allPresets=()=>[...store.presets(),...PRESETS];
 
@@ -45,13 +45,13 @@ function weekDate(w){
   const d=new Date(`${plan.start}T12:00:00`);d.setDate(d.getDate()+7*w);
   return d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
 }
-function deltaHtml(totals,w,get,{points=false,flag=false}={}){
+function deltaHtml(totals,w,get,{points=false,flag=false,unit=''}={}){
   const c=compareIndex(plan.weeks,w);if(c<0)return '';
   const now=get(totals[w]),before=get(totals[c]);
   if(points){
     if(now===null||before===null)return '';
     const d=Math.round((now-before)*10)/10;
-    return `<span class="delta" title="Change from ${esc(plan.weeks[c].label)}, in percentage points">${d>0?'▲':d<0?'▼':'='}${d?` ${Math.abs(d)}`:''}</span>`;
+    return `<span class="delta" title="Change from ${esc(plan.weeks[c].label)}${unit?'':', in percentage points'}">${d>0?'▲':d<0?'▼':'='}${d?` ${Math.abs(d)}${unit&&` ${unit}`}`:''}</span>`;
   }
   const p=change(now,before);if(p===null)return '';
   const r=Math.round(p),jump=flag&&isJump(p,plan,w);
@@ -97,13 +97,17 @@ function board(){
       <div class="week-tools"><select data-f="week-type" data-w="${i}" aria-label="${esc(w.label)} type">${WEEK_TYPES.map(t=>opt(t,t[0].toUpperCase()+t.slice(1),w.type)).join('')}</select>
       <select data-act="week" data-w="${i}" aria-label="${esc(w.label)} actions"><option value="">⋯</option><option value="copy">Duplicate week</option><option value="clear">Clear week</option>${n>1?'<option value="delete">Delete week</option>':''}</select>
       <span class="small" data-date="${i}">${weekDate(i)}</span></div></th>`).join('')}<th class="add-week">${n<MAX_WEEKS?'<button type="button" data-act="add-week">+ Week</button>':''}</th></tr>
-    <tr class="sum"><th class="side"><label>Totals for <select id="scope" data-ui="scope">${scopeOptions()}</select></label><label>Show <select id="metric" data-ui="metric">${Object.entries(METRICS).map(([k,m])=>opt(k,m.label,ui.metric)).join('')}</select></label></th>${s.map((x,i)=>`<td data-sum="vol" data-w="${i}">${x.vol}</td>`).join('')}<td></td></tr>
-    <tr class="sum"><th class="side">Average intensity<div class="small">% of 1RM, weighted by reps</div></th>${s.map((x,i)=>`<td data-sum="int" data-w="${i}">${x.int}</td>`).join('')}<td></td></tr></thead>
+    ${sumRows(s,plan.weeks.map((_,i)=>i),'<td></td>')}</thead>
     ${plan.days.map((d,di)=>`<tbody data-day="${d.id}"><tr class="day"><th class="side" colspan="${n+2}"><div class="day-head"><input data-f="day-name" data-id="${d.id}" value="${esc(d.name)}" aria-label="Day name" maxlength="60">
         <select data-act="day" data-id="${d.id}" aria-label="${esc(d.name)} actions"><option value="">⋯</option>${di?'<option value="up">Move up</option>':''}${di<plan.days.length-1?'<option value="down">Move down</option>':''}<option value="copy">Duplicate day</option><option value="delete">Delete day</option></select></div></th></tr>
       ${d.exercises.map((e,ei)=>exerciseRow(d,e,ei)).join('')}
       <tr class="add-row"><td class="side"><button type="button" data-act="add-ex" data-id="${d.id}">+ Exercise</button></td><td colspan="${n+1}"></td></tr></tbody>`).join('')}
     </table></div><button type="button" class="btn" data-act="add-day">+ Training day</button>`;
+}
+function sumRows(s,ws,end=''){
+  const row=k=>ws.map(w=>`<td data-sum="${k}" data-w="${w}">${s[w][k]}</td>`).join('')+end;
+  return `<tr class="sum"><th class="side"><label>Totals for <select id="scope" data-ui="scope">${scopeOptions()}</select></label><label>Show <select id="metric" data-ui="metric">${Object.entries(METRICS).map(([k,m])=>opt(k,m.label,ui.metric)).join('')}</select></label></th>${row('vol')}</tr>
+    <tr class="sum"><th class="side">Average intensity<div class="small">% of 1RM, weighted by reps</div></th>${row('int')}</tr>`;
 }
 const liftOptions=e=>opt('','No max',e.lift)+plan.lifts.map(l=>opt(l.id,`% of ${l.name||'unnamed lift'}`,e.lift)).join('');
 function exerciseRow(d,e,ei){
@@ -123,11 +127,33 @@ function settings(){
       <label>Training max, % of 1RM <input type="number" min="50" max="100" data-f="plan-tm" value="${plan.tm}"></label>
       <label>Flag weekly rises over, % <input type="number" min="1" max="200" data-f="plan-jump" value="${plan.jump}"></label></div></div></section>`;
 }
+const RANGE=4;
+// ui.week is one week (0, 1, ...) or a block of four ('r0', 'r4', ...).
 function sheet(){
-  ui.week=Math.min(ui.week,plan.weeks.length-1);
-  const days=sheetWeek(plan,ui.week);
-  return `<div class="sheet-bar"><label>Week <select data-ui="week">${plan.weeks.map((w,i)=>opt(i,w.label,ui.week)).join('')}</select></label><button type="button" class="btn" data-act="csv">Download all weeks (CSV)</button><button type="button" class="btn" data-act="print">Print</button><span class="small">Percentages here are of the true 1RM, ready to type into TeamBuildr.</span></div>
-    <h2 class="sheet-title">${esc(plan.name)}: ${esc(plan.weeks[ui.week].label)}</h2>
+  const n=plan.weeks.length,starts=plan.weeks.map((_,i)=>i).filter(i=>i%RANGE===0);
+  const range=String(ui.week).startsWith('r'),at=Math.min(Number(String(ui.week).replace('r','')),range?starts.at(-1):n-1);
+  ui.week=range?`r${at}`:String(at);
+  const name=i=>{const a=plan.weeks[i].label,b=plan.weeks[Math.min(i+RANGE,n)-1].label;return a===b?a:`${a} to ${b}`;};
+  const turn=(d,label)=>{const to=at+d*(range?RANGE:1);return `<button type="button" class="btn" data-act="turn" data-to="${range?'r':''}${to}" ${to<0||to>=n?'disabled':''}>${label}</button>`;};
+  return `<div class="sheet-bar"><label>Weeks <select data-ui="week"><optgroup label="Side by side">${starts.map(i=>opt(`r${i}`,name(i),ui.week)).join('')}</optgroup><optgroup label="One week, set by set">${plan.weeks.map((w,i)=>opt(i,w.label,ui.week)).join('')}</optgroup></select></label>${n>(range?RANGE:1)?turn(-1,'← Earlier')+turn(1,'Later →'):''}<button type="button" class="btn" data-act="csv">Download all weeks (CSV)</button><button type="button" class="btn" data-act="print">Print</button><span class="small">Percentages here are of the true 1RM, ready to type into TeamBuildr.</span></div>
+    ${range?sheetRange(at,Math.min(at+RANGE,n)):sheetOne(at)}`;
+}
+const heaviest=t=>Math.max(0,...t.resolved.map(s=>s.weight||0))||null;
+function sheetRange(from,to){
+  const cols=plan.weeks.slice(from,to).map((w,i)=>({...w,w:from+i})),s=summary(),byWeek=cols.map(c=>sheetWeek(plan,c.w,true));
+  const cell=(ex,e,c)=>{
+    const all=ex.cells.map(x=>cellTotals(x,plan,ex)),t=all[c.w],top=heaviest(t),int=avgIntensity(t);
+    const line=(label,value,delta)=>`<div class="cell-line"><span>${label} <b>${value}</b></span>${delta}</div>`;
+    return `<td class="prog-cell ${c.type}">${e.sets.length?`<ul>${groupSets(e.sets).map(g=>`<li><b>${g.count} × ${esc(g.reps)}</b>${[g.pct,g.other].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}${g.weight?`<span class="wt">${esc(g.weight)}</span>`:''}${g.note?`<em>${esc(g.note)}</em>`:''}</li>`).join('')}</ul>`:''}${e.unread?`<div class="cell-error">⚠ Part of this cell can’t be read: ${esc(e.unread)}</div>`:''}
+      ${t.sets?`<div class="prog-meta">${top?line('Heaviest',`${Math.round(top*10)/10} ${plan.unit}`,deltaHtml(all,c.w,heaviest,{points:true,unit:plan.unit})):''}${line(METRICS[ui.metric].label,metricValue(t),deltaHtml(all,c.w,METRICS[ui.metric].get,{flag:true}))}${int!==null?line('Intensity',`${Math.round(int*10)/10}%`,deltaHtml(all,c.w,avgIntensity,{points:true})):''}</div>`:e.unread?'':'<span class="small">—</span>'}</td>`;
+  };
+  return `<h2 class="sheet-title">${esc(plan.name)}</h2><div class="board-wrap"><table class="board prog" style="min-width:${210+215*cols.length}px"><thead><tr><th class="side corner">Exercise</th>${cols.map(c=>`<th class="week ${c.type}">${esc(c.label)}${c.type==='load'||c.label.toLowerCase()===c.type?'':` <span class="small">${c.type==='deload'?'Deload':'Test'}</span>`} <span class="small">${weekDate(c.w)}</span></th>`).join('')}</tr>
+    ${sumRows(s,cols.map(c=>c.w))}</thead>
+    ${plan.days.map((d,di)=>`<tbody><tr class="day"><th class="side" colspan="${cols.length+1}"><span class="day-name">${esc(d.name)}</span></th></tr>${d.exercises.map((ex,ei)=>`<tr class="prog-ex"><th class="side">${ex.tag?`${esc(ex.tag)} `:''}${esc(ex.name||'Unnamed exercise')}</th>${cols.map((c,i)=>cell(ex,byWeek[i][di].exercises[ei],c)).join('')}</tr>`).join('')}</tbody>`).join('')}</table></div>`;
+}
+function sheetOne(w){
+  const days=sheetWeek(plan,w);
+  return `<h2 class="sheet-title">${esc(plan.name)}: ${esc(plan.weeks[w].label)}</h2>
     ${days.map(d=>`<section class="sheet-day"><h3>${esc(d.name)}</h3>${d.exercises.length?d.exercises.map(e=>`<div class="sheet-ex"><h4>${e.tag?`<span>${esc(e.tag)}</span> `:''}${esc(e.name)}</h4>${e.unread?`<p class="cell-error">⚠ Part of this cell can’t be read: ${esc(e.unread)}</p>`:''}
       ${e.sets.length?`<table><tr><th>Set</th>${e.sets.map(s=>`<td>${s.n}</td>`).join('')}</tr><tr><th>Reps</th>${e.sets.map(s=>`<td><b>${esc(s.reps)}</b></td>`).join('')}</tr>${[['pct','% of 1RM'],['other','Effort'],['weight','Weight'],['note','Notes']].filter(([k])=>e.sets.some(s=>s[k])).map(([k,l])=>`<tr><th>${l}</th>${e.sets.map(s=>`<td>${esc(s[k])}</td>`).join('')}</tr>`).join('')}</table>`:''}</div>`).join(''):'<p class="small">Nothing planned.</p>'}</section>`).join('')}`;
 }
@@ -137,18 +163,18 @@ function render(){
   const wrap=$('.board-wrap'),pos=wrap?[wrap.scrollLeft,wrap.scrollTop]:[0,0];
   const list=store.list();if(!list.some(p=>p.id===plan.id))list.unshift({id:plan.id,name:plan.name});
   app.innerHTML=`<header class="top"><span class="mark">BGSU</span><h1>Program Planner</h1><nav><button type="button" class="${ui.view==='board'?'on':''}" data-view="board">Board</button><button type="button" class="${ui.view==='sheet'?'on':''}" data-view="sheet">Entry sheet</button></nav><span id="save-state" class="save${saveError?' bad':''}" role="status">${esc(saveError||'Saved in this browser')}</span><button type="button" data-act="help">Help</button><a href="../">Sports Home</a></header>
-    <main><div class="plan-bar"><label>Plan <select data-ui="plan">${list.map(p=>opt(p.id,p.id===plan.id?plan.name:p.name,plan.id)).join('')}</select></label>
+    <main><div class="plan-bar"><label>Plan <select data-ui="plan"><optgroup label="Your plans">${list.map(p=>opt(p.id,p.id===plan.id?plan.name:p.name,plan.id)).join('')}</optgroup>${presetGroups(allPresets(),'','preset:')}</select></label>
       <button type="button" class="btn primary" data-act="new">New plan</button><button type="button" class="btn" data-act="dup-plan">Duplicate</button><button type="button" class="btn" data-act="export">Export</button><button type="button" class="btn" data-act="import">Import</button><button type="button" class="btn" data-act="del-plan">Delete</button>
       <span class="gap"></span><button type="button" class="btn" id="undo" data-act="undo" ${undo.length?'':'disabled'}>Undo</button><button type="button" class="btn" id="redo" data-act="redo" ${redo.length?'':'disabled'}>Redo</button></div>
     <div class="plan-bar"><label>Name <input data-f="plan-name" value="${esc(plan.name)}" maxlength="100"></label><label>Team / group <input data-f="plan-group" value="${esc(plan.group)}" maxlength="100"></label><label>Start date <input type="date" data-f="plan-start" value="${plan.start}"></label><button type="button" class="btn" data-act="settings" aria-expanded="${ui.settings}">Maxes &amp; settings</button></div>
-    ${settings()}${ui.view==='board'?board():sheet()}</main>
+    ${settings()}${ui.view==='board'?board():`<div id="sheet">${sheet()}</div>`}</main>
     <datalist id="exercise-list">${Object.keys(EXERCISES).map(n=>`<option value="${esc(n)}">`).join('')}</datalist><dialog id="dialog"></dialog><input type="file" id="file" accept=".json,application/json" hidden>`;
   const w=$('.board-wrap');if(w){w.scrollLeft=pos[0];w.scrollTop=pos[1];}
 }
 // Recompute numbers in place while typing, without rebuilding the inputs.
 function refresh(exId=null){
   for(const m of document.querySelectorAll('[data-meta]'))if(!exId||m.dataset.meta===exId)m.innerHTML=cellMeta(find(m.dataset.meta).ex,Number(m.dataset.w));
-  if(ui.view!=='board')return;
+  if(ui.view!=='board'){$('#sheet').innerHTML=sheet();return;}
   const s=summary();for(const c of document.querySelectorAll('[data-sum]'))c.innerHTML=s[c.dataset.w][c.dataset.sum];
 }
 
@@ -194,8 +220,9 @@ app.addEventListener('change',ev=>{
   const el=ev.target,{f,act,ui:u,id,w}=el.dataset;
   if(el.id==='file'){importFile(el.files[0]);el.value='';return;}
   if(u){
+    if(u==='plan'&&el.value.startsWith('preset:')){startPreset(el.value.slice(7));$('[data-ui="plan"]').focus();return;}
     if(u==='plan'){const p=store.get(el.value);if(p){store.open(p.id);openPlan(p);}return;}
-    ui[u]=u==='week'?Number(el.value):el.value;render();$(`[data-ui="${u}"]`)?.focus();return;
+    ui[u]=el.value;render();$(`[data-ui="${u}"]`)?.focus();return;
   }
   if(act&&el.tagName==='SELECT'){const v=el.value;el.value='';if(v)menu(act,v,id,Number(w));return;}
   if(f==='lift'||f==='category'){find(id).ex[f]=el.value;touched();refresh();}
@@ -237,6 +264,7 @@ app.addEventListener('click',ev=>{
     'add-ex':()=>{const e=newExercise('',plan.weeks.length);edit(()=>plan.days.find(d=>d.id===id).exercises.push(e));$(`[data-f="name"][data-id="${e.id}"]`)?.focus();},
     'add-lift':()=>edit(()=>plan.lifts.push({id:uid(),name:'New lift',max:''})),
     'del-lift':()=>edit(()=>{plan.lifts=plan.lifts.filter(l=>l.id!==id);plan.days.forEach(d=>d.exercises.forEach(e=>{if(e.lift===id)e.lift='';}));}),
+    turn:()=>{ui.week=b.dataset.to;render();},
     settings:()=>{ui.settings=!ui.settings;render();},
     fill:()=>fillDialog(id),preset:()=>presetDialog(id),new:newDialog,help:helpDialog,
     'dup-plan':()=>{const p=normalizePlan({...structuredClone(plan),id:uid(),name:`${plan.name} copy`});openPlan(p);persist();render();},
@@ -286,9 +314,10 @@ function dialog(title,body,action,onOk){
 }
 const ask=(title,text,action,ok)=>dialog(title,`<p>${text}</p>`,action,ok);
 // Presets that bring their own training days only make sense for a new plan.
+const presetGroups=(list,cur,prefix='')=>[...new Set(list.map(p=>p.group))].map(g=>`<optgroup label="${esc(g)}">${list.filter(p=>p.group===g).map(p=>opt(prefix+p.id,p.name,cur)).join('')}</optgroup>`).join('');
 const presetSelect=(cur,wholeWeek)=>{
-  const list=allPresets().filter(p=>wholeWeek||!p.rows[0].day),groups=[...new Set(list.map(p=>p.group))];
-  return `<label>Preset <select name="preset" id="preset-select">${groups.map(g=>`<optgroup label="${esc(g)}">${list.filter(p=>p.group===g).map(p=>opt(p.id,p.name,cur)).join('')}</optgroup>`).join('')}</select></label><div id="preset-info" class="preset-info"></div>`;
+  const list=allPresets().filter(p=>wholeWeek||!p.rows[0].day);
+  return `<label>Preset <select name="preset" id="preset-select">${presetGroups(list,cur)}</select></label><div id="preset-info" class="preset-info"></div>`;
 };
 function wirePresetInfo(d,allowDelete){
   const sel=$('#preset-select',d),show=()=>{
@@ -325,18 +354,30 @@ function savePreset(ex){
     catch{dialog('Not saved','<p>This browser is blocking or out of storage.</p>','',null);}
   });
 }
+// A new plan keeps the maxes, settings and team of the plan on screen.
+function openNew(p){
+  for(const k of ['unit','round','tm','jump'])p[k]=plan[k];
+  p.lifts=structuredClone(plan.lifts);p.group=plan.group;
+  openPlan(normalizePlan(p));persist();render();
+}
+// Picked straight from the Plan menu. A preset nobody has changed yet is replaced by the next one
+// picked, so looking through the presets does not fill the list of saved plans.
+function startPreset(id){
+  const preset=allPresets().find(p=>p.id===id);if(!preset)return;
+  if(ui.fresh===plan.id)store.remove(plan.id);
+  const used=store.list().map(p=>p.name);let name=preset.name,i=2;while(used.includes(name))name=`${preset.name} (${i++})`;
+  openNew(planFromPreset(preset,SPLITS[0],name));ui.fresh=plan.id;
+}
 function newDialog(){
   const d=dialog('New plan',`<label>Name <input name="name" required maxlength="100" value="New mesocycle"></label>
     <label>Start with <select name="kind" id="new-kind"><option value="preset">A preset program</option><option value="blank">A blank board</option></select></label>
     <div id="new-preset">${presetSelect('531',true)}<label id="split-field">Training days <select name="split">${SPLITS.map(s=>opt(s.id,s.name,'4')).join('')}</select></label></div>
     <div id="new-blank" class="fields" hidden><label>Weeks <input type="number" name="weeks" min="1" max="${MAX_WEEKS}" value="4"></label><label>Training days <input type="number" name="days" min="1" max="7" value="3"></label></div>
     <p class="small">Your current maxes and settings carry over.</p>`,'Create',data=>{
-    const old=plan,name=String(data.get('name'));
+    const name=String(data.get('name'));
     const p=data.get('kind')==='blank'?newPlan({name,weeks:Number(data.get('weeks'))||4,days:Number(data.get('days'))||3})
       :planFromPreset(allPresets().find(x=>x.id===data.get('preset'))||PRESETS[0],SPLITS.find(s=>s.id===data.get('split')),name);
-    for(const k of ['unit','round','tm','jump'])p[k]=old[k];
-    p.lifts=structuredClone(old.lifts);p.group=old.group;
-    openPlan(normalizePlan(p));persist();render();
+    openNew(p);
   });
   wirePresetInfo(d,false);
   $('#new-kind',d).onchange=e=>{$('#new-preset',d).hidden=e.target.value==='blank';$('#new-blank',d).hidden=e.target.value!=='blank';};

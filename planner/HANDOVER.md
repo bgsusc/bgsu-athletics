@@ -23,6 +23,10 @@ runtime dependencies, no Supabase, no sign-in, no athlete data (maxes are exampl
 - Saving: localStorage, one key per plan (`bgsu-planner:plan:<id>`). Sharing between coaches or
   devices would need a Supabase table, which is an owner decision.
 
+- The Plan menu lists saved plans, then every preset. Picking a preset opens it as a new plan on 4 days
+  (New plan offers other splits). If nothing in it was changed, the next preset picked replaces it.
+- Entry sheet: four weeks side by side by default (equal sets grouped), or one week set by set.
+
 ## Presets
 - 5/3/1 (main sets, BBB, FSL, SSL, BBS, deload) and APRE 3/6/10 (sets and adjustment table) were
   checked against published descriptions (secondary sources) in December 2026.
