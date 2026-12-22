@@ -1,9 +1,9 @@
 import './portal.css';
-import {sports} from './sports.js';
+import {sports,tools} from './sports.js';
 import {startPortal} from './portal.js';
 
 const root=document.getElementById('portal-root');
-const ready=startPortal(root,sports);
+const ready=startPortal(root,sports,{tools});
 
 // One sign-in + Access Manager, only when the build is connected to the shared Supabase
 // project (deploy writes .env.production). Without it the portal is just the sport list.
