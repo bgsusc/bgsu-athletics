@@ -54,6 +54,8 @@ runtime dependencies, no Supabase, no sign-in, no athlete data (maxes are exampl
   and jump contacts (throws left out). Build-up distance counts. Conditioning volume: work time, distance, time with
   rest. Rows whose time is unknown are counted in "Rows not in total time", never guessed.
 - `% MAS` turns time into distance only when a team MAS (m/s) is entered.
+- `fit()` in `main.js` sizes the week grid to the screen: it ends above the bottom edge, and long plans show only
+  whole weeks (swipe for the rest).
 - Adding a progression never replaces what is planned; it adds weeks if the plan is shorter.
 
 ## Speed and conditioning sources
