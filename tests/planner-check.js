@@ -10,7 +10,7 @@ const server=await preview({root:process.cwd(),appType:'mpa',preview:{host:'127.
 let browser;
 try{
   browser=await chromium.launch({executablePath:process.env.BGSU_BROWSER||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--no-sandbox']});
-  const context=await browser.newContext({viewport:{width:1440,height:950},acceptDownloads:true}),errors=[],external=[];
+  const context=await browser.newContext({viewport:{width:1440,height:950},acceptDownloads:true,permissions:['clipboard-read','clipboard-write']}),errors=[],external=[];
   await context.route('**/*',r=>{const u=new URL(r.request().url());if(['127.0.0.1'].includes(u.hostname)||/^(data|blob):/.test(u.protocol))return r.continue();external.push(u.hostname);return r.abort();});
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
   fs.mkdirSync('test-results',{recursive:true});
@@ -38,6 +38,25 @@ try{
   await view('board');assert.deepEqual(await page.locator('tr.ex').first().locator('textarea').evaluateAll(n=>n.map(x=>x.value)),['5x5 @70','5x5 @75\n1x3 @80','5/3/1+ @75/85/95%TM','4x6 @72.5']);
   await view('quick');await page.locator('[data-act="across"]').first().click();assert.deepEqual(await vals(0,3,0),['5','5','70']);await page.locator('#undo').click();assert.deepEqual(await vals(0,3,0),['4','6','72.5']);
   await page.locator('[data-act="row-scheme"]').nth(1).selectOption('mj-plateau-5');assert.deepEqual(await vals(1,1,0),['5','5','72']);assert.deepEqual(await vals(0,0,0),['5','5','70'],'other exercises stay');
+  // Exercise list: browse by category, search, pick; the pick sets the max its percentages use.
+  await page.locator('[data-act="pick"]').nth(2).click();assert.equal(await page.locator('.pick-list h3').first().innerText(),'Most common lifts');assert.equal(await page.locator('[data-pick]').first().innerText(),'Back Squat');assert.ok(await page.locator('.pick-list section').count()>15);await shot('exercises');
+  await page.selectOption('#pick-group','Olympic lifts');assert.equal(await page.locator('.pick-list section').count(),1);await page.locator('[data-pick="Hang Power Clean"]').click();
+  assert.equal(await page.locator('[data-f="name"]').nth(2).inputValue(),'Hang Power Clean');
+  await page.locator('[data-act="pick"]').nth(3).click();await page.keyboard.type('bulgarian');await page.keyboard.press('Enter');assert.equal(await page.locator('[data-f="name"]').nth(3).inputValue(),'Rear Foot Elevated Split Squat');
+  await view('board');assert.equal(await page.locator('[data-f="lift"]').nth(2).inputValue(),'clean');assert.equal(await page.locator('[data-f="category"]').nth(3).inputValue(),'Single leg');await view('quick');
+  // Add an exercise that is not listed; it stays in the list after a reload and can be removed.
+  await page.locator('[data-act="pick"]').nth(3).click();await page.keyboard.type('Falcon Squat');await page.keyboard.press('Enter');
+  assert.equal(await page.inputValue('#own-name'),'Falcon Squat');await page.selectOption('#own-section','Single leg');await page.selectOption('#own-lift','squat');await shot('own-exercise');
+  await page.fill('#own-name','bench press');await page.click('#own-save');assert.match(await page.innerText('#own-error'),/Bench Press is already in the list/);
+  await page.fill('#own-name','Falcon Squat');await page.click('#own-save');assert.equal(await page.locator('[data-f="name"]').nth(3).inputValue(),'Falcon Squat');
+  await page.reload();await view('board');assert.equal(await page.locator('[data-f="category"]').nth(3).inputValue(),'Single leg');assert.equal(await page.locator('[data-f="lift"]').nth(3).inputValue(),'squat');await view('quick');
+  await page.locator('[data-act="pick"]').first().click();assert.equal(await page.locator('.pick-list h3').first().innerText(),'My exercises');await shot('my-exercises');await page.locator('[data-drop="Falcon Squat"]').click();
+  assert.equal(await page.locator('.pick-list h3').first().innerText(),'Most common lifts');await page.locator('dialog [data-act="close"]').click();assert.equal(await page.locator('[data-f="name"]').nth(3).inputValue(),'Falcon Squat');
+  // TeamBuildr page: each box copies in TeamBuildr's format.
+  await view('tb');await page.locator('[data-act="tb-week"]').last().click();await page.locator('[data-act="tb-week"]').last().click();
+  assert.match(await page.locator('.tb tbody tr').first().innerText(),/Back Squat[\s\S]*3[\s\S]*5,3,1\+[\s\S]*67\.5,76\.5,85\.5/);
+  await page.locator('.copy').nth(3).click();await page.waitForSelector('.copied');assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'67.5,76.5,85.5');await shot('teambuildr');
+  await page.selectOption('[data-ui="whole"]','1');assert.match(await page.locator('.tb').first().innerText(),/68,77,86/);await view('quick');
   // Exercise names first, then one scheme for the whole page; on a filled page the scheme opens as its own plan.
   await page.locator('[data-act="blank"]').click();await page.locator('[data-f="name"]').first().fill('Bench Press');await page.locator('[data-f="name"]').nth(1).fill('Hip Thrust');
   await page.selectOption('[data-ui="scheme"]','baker-w1');assert.equal(await page.locator('.wk-head').count(),8);assert.deepEqual([await vals(1,1,0),await vals(2,0,0)],[['3','12','62.5'],['','','']]);
@@ -126,7 +145,7 @@ try{
   assert.equal((await saved()).length,before-1);
   await page.locator('[data-act="settings"]').click();
   await page.setViewportSize({width:390,height:800});await view('quick');
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no page overflow on a phone');await shot('quick-phone');await view('board');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no page overflow on a phone');await shot('quick-phone');await page.locator('[data-act="pick"]').first().click();await shot('exercises-phone');await page.locator('dialog [data-act="close"]').click();await view('board');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no page overflow on a phone');await shot('phone');
   await page.setViewportSize({width:1440,height:950});await page.locator('a[href="../"]').click();await page.waitForSelector('.sport-card');await shot('portal');
   assert.deepEqual(errors,[]);assert.deepEqual([...new Set(external)].filter(h=>!/^fonts\.(googleapis|gstatic)\.com$/.test(h)),[],'nothing is sent anywhere');

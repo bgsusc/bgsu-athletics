@@ -9,6 +9,9 @@ runtime dependencies, no Supabase, no sign-in, no athlete data (maxes are exampl
 - `src/progress.js`: "Fill" (weekly steps, deloads).
 - `src/presets.js`: loading schemes and training-day splits. Cells are ordinary shorthand.
 - `src/store.js`: plan model, repair of imported files, localStorage, applying presets.
+- `src/exercises.js`: exercise library in sections (add names there), search words, and which max each uses.
+  Coaches' own exercises are saved in their browser (`bgsu-planner:exercises`), not in this file.
+- `src/teambuildr.js`: a week written for TeamBuildr's Build screen, and its CSV.
 - `src/quick.js`: Quick plan lines (sets, reps, %) to and from shorthand.
 - `src/sheet.js`: entry sheet and CSV (percentages converted to true 1RM).
 - `src/main.js`, `src/styles.css`: interface.
@@ -31,6 +34,11 @@ runtime dependencies, no Supabase, no sign-in, no athlete data (maxes are exampl
 - The board's Plan menu lists saved plans, then every preset. Picking a preset opens it as a new plan on 4 days
   (New plan offers other splits). If nothing in it was changed, the next preset picked replaces it.
 - Entry sheet: four weeks side by side by default (equal sets grouped), or one week set by set.
+
+- TeamBuildr page: TeamBuildr's published pages say Build takes comma-separated reps, ranges and `5+`, `A` for
+  as many as possible, and custom % of a tracked 1RM (checked December 2026 from search results; its site was not
+  reachable, and nothing was tried in a TeamBuildr account). No documented import of a whole program from a
+  file was found, so the page is copy and paste, box by box.
 
 ## Presets
 - 5/3/1 (main sets, BBB, FSL, SSL, BBS, deload) and APRE 3/6/10 (sets and adjustment table) were

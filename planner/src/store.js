@@ -1,18 +1,9 @@
 // Plan model, repair of loaded/imported plans, and saving in this browser (localStorage).
 // One key per plan, so two open tabs editing different plans cannot overwrite each other.
-export const CATEGORIES=['Squat','Hinge','Single leg','Upper push','Upper pull','Olympic / power','Core / other'];
+import {CATEGORIES,EXERCISES,LIBRARY,plainName} from './exercises.js';
+export {CATEGORIES,EXERCISES};
 export const WEEK_TYPES=['load','deload','test'];
 const DEFAULT_LIFTS=[['squat','Back Squat',300],['bench','Bench Press',225],['deadlift','Deadlift',350],['press','Overhead Press',135],['clean','Power Clean',205],['front','Front Squat',245]];
-// name -> [category, lift id]
-export const EXERCISES={
-  'Back Squat':['Squat','squat'],'Front Squat':['Squat','front'],'Box Squat':['Squat','squat'],'Safety Bar Squat':['Squat','squat'],'Goblet Squat':['Squat',''],
-  'Deadlift':['Hinge','deadlift'],'Trap Bar Deadlift':['Hinge','deadlift'],'Romanian Deadlift':['Hinge',''],'Hip Thrust':['Hinge',''],'Nordic Hamstring Curl':['Hinge',''],'Glute Ham Raise':['Hinge',''],'Back Extension':['Hinge',''],
-  'Rear Foot Elevated Split Squat':['Single leg',''],'Split Squat':['Single leg',''],'Reverse Lunge':['Single leg',''],'Walking Lunge':['Single leg',''],'Lateral Lunge':['Single leg',''],'Step-Up':['Single leg',''],'Single-Leg RDL':['Single leg',''],
-  'Bench Press':['Upper push','bench'],'Close-Grip Bench Press':['Upper push','bench'],'Incline Bench Press':['Upper push',''],'DB Bench Press':['Upper push',''],'Overhead Press':['Upper push','press'],'Push Press':['Upper push','press'],'Landmine Press':['Upper push',''],'Push-Up':['Upper push',''],'Dip':['Upper push',''],
-  'Pull-Up':['Upper pull',''],'Chin-Up':['Upper pull',''],'Lat Pulldown':['Upper pull',''],'DB Row':['Upper pull',''],'Barbell Row':['Upper pull',''],'Chest-Supported Row':['Upper pull',''],'Inverted Row':['Upper pull',''],'Face Pull':['Upper pull',''],
-  'Power Clean':['Olympic / power','clean'],'Hang Clean':['Olympic / power','clean'],'Clean Pull':['Olympic / power','clean'],'Hang Snatch':['Olympic / power',''],'Jump Squat':['Olympic / power',''],'Trap Bar Jump':['Olympic / power',''],'Box Jump':['Olympic / power',''],'Med Ball Throw':['Olympic / power',''],
-  'Plank':['Core / other',''],'Pallof Press':['Core / other',''],'Farmer Carry':['Core / other',''],'Copenhagen Plank':['Core / other',''],
-};
 export const uid=()=>Math.random().toString(36).slice(2,10);
 export function newExercise(name='',weeks=0){
   const [category,lift]=EXERCISES[name]||['Core / other',''];
@@ -46,7 +37,12 @@ export function normalizePreset(p){
   return {id:str(p.id,40)||uid(),group:'My presets',custom:true,name:str(p.name,80)||'My preset',note:str(p.note,400),weeks,
     rows:arr(p.rows,6).map(r=>({suffix:str(r?.suffix,40),cells:weeks.map((_,w)=>str(r?.cells?.[w],600))}))};
 }
-const PLAN='bgsu-planner:plan:',PRESET='bgsu-planner:presets',LAST='bgsu-planner:last';
+// A coach's own exercise. Returns null when it has no name.
+export function normalizeExercise(e){
+  const name=str(e?.name,100).trim().replace(/\s+/g,' ');
+  return name?{name,section:LIBRARY.some(s=>s.name===e.section)?e.section:LIBRARY[0].name,lift:str(e.lift,40)}:null;
+}
+const OWN='bgsu-planner:exercises',PLAN='bgsu-planner:plan:',PRESET='bgsu-planner:presets',LAST='bgsu-planner:last';
 export function createStore(storage){
   const read=k=>{try{return JSON.parse(storage.getItem(k));}catch{return null;}};
   const store={
@@ -65,6 +61,10 @@ export function createStore(storage){
     last(){return storage.getItem(LAST);},
     presets(){return arr(read(PRESET),200).map(normalizePreset).filter(Boolean);},
     savePresets(list){storage.setItem(PRESET,JSON.stringify(list));},
+    exercises(){return arr(read(OWN),500).map(normalizeExercise).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));},
+    // Saving a name again, whatever its capitals or spacing, replaces the earlier one.
+    saveExercise(e){const x=normalizeExercise(e);if(!x)return;storage.setItem(OWN,JSON.stringify([...store.exercises().filter(o=>plainName(o.name)!==plainName(x.name)),x]));},
+    removeExercise(name){storage.setItem(OWN,JSON.stringify(store.exercises().filter(o=>o.name!==name)));},
     planKey:id=>PLAN+id,
   };
   return store;
