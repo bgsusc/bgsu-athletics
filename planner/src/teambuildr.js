@@ -3,12 +3,12 @@
 // What does not fit those boxes (weight, RPE, each side, coaching notes) goes to Notes.
 import {cellTotals} from './metrics.js';
 import {formatRep,formatLoad} from './parse.js';
-import {csv} from './sheet.js';
+import {csv,dayTitle} from './sheet.js';
 
 const list=v=>!v.some(Boolean)?'':v.every(x=>x===v[0])?v[0]:v.join(',');
 export function tbWeek(plan,w,whole=false){
   const step=whole?1:0.5,round=p=>String(Math.round(p*100/step)*step);
-  return plan.days.map(d=>({name:d.name,exercises:d.exercises.map(e=>{
+  return plan.days.map((d,i)=>({name:dayTitle(d,i),exercises:d.exercises.map(e=>{
     const text=e.cells[w]||'',t=cellTotals(text,plan,e),sets=t.resolved;
     const reps=sets.map(s=>s.rep.lo===null?'A':formatRep(s.rep,s.measure));
     const pct=sets.map(s=>s.load?.kind==='pct'&&s.pct!==null?round(s.pct):'');

@@ -79,15 +79,19 @@ thead tr:first-child .deload{background:var(--deload)}thead tr:first-child .test
 .quick thead tr:first-child .wk{height:38px}.quick .srp th{top:38px;font-size:12px;color:var(--ink2);padding:2px}
 .quick .deload,.quick thead .deload{background:var(--deload)}.quick .test,.quick thead .test{background:var(--test)}
 .wk-head{display:flex;align-items:center}.quick .wk-head input{flex:1;min-width:0;width:100px;border-color:transparent;background:transparent;font:700 18px 'Barlow Condensed',sans-serif;padding:3px 8px}.quick .wk-head select{width:36px;font-size:12px;padding:2px;border-color:transparent;background:transparent}
-.quick td input[data-f=g]{display:block;width:52px;height:34px;border:0;border-radius:0;background:transparent;text-align:center;font-weight:600;font-size:16px;padding:0 2px}
-.quick td input[data-k=reps]{width:60px}.quick td input[data-k=pct]{width:80px}
+.quick td input[data-f=g]{display:block;width:44px;height:34px;border:0;border-radius:0;background:transparent;text-align:center;font-weight:600;font-size:16px;padding:0 2px}
+.quick td input[data-k=reps]{width:52px}.quick td input[data-k=pct]{width:72px}
 .quick td input[data-f=g]:focus{outline:2px solid var(--orange);outline-offset:-2px;background:#fff}.quick td input[aria-invalid=true]{box-shadow:inset 0 0 0 2px var(--bad)}
 .quick .noted{position:relative}.quick .noted::after{content:'';position:absolute;top:0;right:0;border:4px solid;border-color:var(--orange) var(--orange) transparent transparent}
-.pick{background:#fff;border:1px solid var(--line);border-radius:6px;padding:2px 8px;color:var(--ink2);flex:none}.pick:hover{border-color:var(--orange);color:var(--orange-ink)}.quick .ex-opts select{font-size:12px;padding:3px 4px}.quick .ex-opts select[data-act=row-scheme]{flex:1 1 76px;min-width:76px}.quick .ex-opts button{padding:2px 6px}.quick .one td input[data-f=g]{height:72px}
+.pick{background:#fff;border:1px solid var(--line);border-radius:6px;padding:2px 8px;color:var(--ink2);flex:none}.pick:hover{border-color:var(--orange);color:var(--orange-ink)}
 .plan-bar>.scheme~label>input{width:170px}.plan-bar>.scheme~label>select{max-width:210px}
-.quick .q-ex tr:last-child>*,.quick .q-ex .side{border-bottom:2px solid #b9a89d}
-.quick .day .side{background:var(--brown);border:0}.quick .day-head input{background:transparent;border-color:transparent;color:#fff;font:700 18px 'Barlow Condensed',sans-serif;padding:2px 6px;width:190px}.quick .day-head select{background:transparent;color:#fff;border-color:rgba(255,255,255,.4);font-size:12px;padding:3px;width:40px}
-.quick .add-week,.quick .add-row td{padding:6px 8px;border-right:0}.quick .add-row .side{text-align:left}
+.quick-wrap{min-height:0;width:fit-content;max-width:100%}.quick .side{width:240px;min-width:240px;max-width:240px}
+.quick .q-day tr:first-child>*{border-top:2px solid #b9a89d}
+.day-line{display:flex;align-items:center;gap:2px;height:24px}.quick .day-line input{flex:1;min-width:0;border-color:transparent;background:transparent;padding:0 4px;font:700 15px 'Barlow Condensed',sans-serif;color:var(--orange-ink)}.day-line input:hover{border-color:var(--line)}
+.day-no{white-space:nowrap;font:700 15px 'Barlow Condensed',sans-serif;color:var(--orange-ink);padding-left:4px}.day-head .day-no{color:#fff;font-size:18px;align-self:center}
+.day-line button{border:0;background:none;color:var(--ink2);font-size:12px;font-weight:600;padding:3px 8px;border-radius:5px;white-space:nowrap}.day-line button:hover{background:var(--soft);color:var(--orange-ink)}.day-line [data-act=add-ex]{font-size:18px;line-height:1}
+.quick .ex-name{align-items:center;gap:2px}.quick .ex-name input{border-color:transparent;padding:4px;font-size:16px}.quick .ex-name input:is(:hover,:placeholder-shown){border-color:var(--line)}.quick .ex-name .pick,.quick .more{border-color:transparent;background:transparent;color:var(--ink2);padding:4px 6px}.quick .q-ex:not(.q-day) .ex-name input{font-size:15px}.quick .more{width:28px;flex:none;appearance:none;text-align:center}.quick :is(.pick,.more):hover{border-color:var(--line)}
+.quick .q-day.one td input[data-f=g]{height:62px}
 /* Exercise picker */
 .picker{width:min(860px,calc(100vw - 24px))}.pick-bar{display:flex;gap:8px;flex-wrap:wrap}.pick-bar input{flex:1 1 220px;font-size:16px}
 .pick-list{height:58vh;overflow:auto;margin:10px 0;border-top:1px solid var(--line)}.pick-list h3{position:sticky;top:0;background:#fff;margin:0;padding:10px 0 6px;color:var(--orange-ink)}
@@ -108,5 +112,5 @@ dialog form>label,#new-preset>label{display:flex;margin-bottom:10px}dialog form>
 @media(max-width:700px){.plan-bar>label{max-width:100%;min-width:0}.plan-bar>label>:is(select,input){min-width:0;flex:0 1 auto}.prog .side{width:120px;min-width:120px;max-width:120px}main{padding:12px}.side{width:190px;min-width:190px;max-width:190px}.ex-opts{flex-wrap:wrap}.week{min-width:150px}.top{padding:10px 12px}.save{margin-left:0;order:9;width:100%}}
 @media print{@page{size:landscape;margin:10mm}body{background:#fff}.top,.plan-bar,.settings,.sheet-bar,.btn,.add-row,.add-week,.week-tools select,.ex-opts{display:none!important}main{padding:0}.board-wrap{overflow:visible;max-height:none;border:0}.board .side,.board th{position:static}.board{zoom:.62}.sheet-day{border:0;padding:0}*{print-color-adjust:exact}}
 @media print{.prog.board{zoom:.8;width:100%;min-width:0!important}.prog .week,.prog .side{min-width:0}.prog-ex{break-inside:avoid}.prog *{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
-@media print{.quick{zoom:.75}.quick th,.quick .side{position:static!important}.quick .wk-head select,.quick .day-head select,main>.small{display:none}.quick .day-head input{color:#fff}}
+@media print{.quick{zoom:.75}.quick th,.quick .side{position:static!important}.quick :is(.wk-head select,.more,.day-line button),main>.small{display:none}}
 @media print{.pick{display:none}}

@@ -8,7 +8,7 @@ import {newPlan,newExercise,normalizePlan,applyPreset,planFromPreset,addWeek,cre
 import {tbWeek,tbCsv} from '../src/teambuildr.js';
 import {COMMON,LIBRARY,searchLibrary} from '../src/exercises.js';
 import {linesOf,cellOf,spreadPct} from '../src/quick.js';
-import {sheetWeek,planCsv,groupSets} from '../src/sheet.js';
+import {sheetWeek,planCsv,groupSets,dayTitle} from '../src/sheet.js';
 
 const plan=(over={})=>({...newPlan({weeks:4,days:1}),...over});
 const squat={id:'x',lift:'squat',category:'Squat',cells:[]};           // example max 300
@@ -172,6 +172,9 @@ test('TeamBuildr page writes sets, comma-separated reps and true 1RM percentages
   assert.deepEqual(row('5x5 @75'),['5','5','75','Back Squat','']);assert.deepEqual(row('5/5 @55/62.5\n3x10 @67.5'),['5','5,5,10,10,10','55,62.5,67.5,67.5,67.5','Back Squat','']);
   assert.deepEqual(row('3x8/side @50lb (slow)'),['3','8','','','50lb; each side; slow']);assert.deepEqual(row('3xAMRAP @BW'),['3','A','','','BW']);assert.deepEqual(row('4x4-6 @RPE8'),['4','4-6','','','RPE8']);assert.equal(row('3x5 @225')[4],'225 lb');
   const p=planFromPreset(PRESETS[0],SPLITS[1],'T');assert.match(tbCsv(p),/5s week,Day 1,,Back Squat,3,"5,5,5\+","58.5,67.5,76.5",Back Squat,/);
+});
+test('days are numbered, keeping a name the coach gave them',()=>{
+  assert.deepEqual(['Day 1','Monday','day 3 upper','Daytona'].map((name,i)=>dayTitle({name},i)),['Day 1','Day 2: Monday','day 3 upper','Day 4: Daytona']);
 });
 test('weeks stay aligned with cells',()=>{
   const p=plan();p.days[0].exercises[0].cells=['a','b','c','d'];addWeek(p,{label:'x',type:'load'},2,1);

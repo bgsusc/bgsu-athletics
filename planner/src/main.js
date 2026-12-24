@@ -7,7 +7,7 @@ import {COMMON,LIBRARY,plainName,searchLibrary} from './exercises.js';
 import {fillRight} from './progress.js';
 import {PRESETS,SPLITS,APRE_TABLE} from './presets.js';
 import {CATEGORIES,WEEK_TYPES,EXERCISES,MAX_WEEKS,uid,newExercise,newPlan,normalizePlan,createStore,applyPreset,addWeek,planFromPreset,hasContent} from './store.js';
-import {sheetWeek,planCsv,pctText,groupSets} from './sheet.js';
+import {sheetWeek,planCsv,pctText,groupSets,dayNumber,dayTitle} from './sheet.js';
 
 const app=document.getElementById('planner-app');
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -18,8 +18,13 @@ const $=(s,r=document)=>r.querySelector(s);
 const store=createStore(localStorage);
 let plan=(store.last()&&store.get(store.last()))||store.get(store.list()[0]?.id)||null;
 const firstVisit=!plan;
-if(!plan)plan=planFromPreset(PRESETS.find(p=>p.id==='531-bbb'),SPLITS[0],'Example: 5/3/1 Boring But Big');
-const ui={view:'quick',tbWeek:0,whole:'',extra:{},scope:'all',metric:'vl',week:'r0',settings:false,fresh:''};
+// The simplest starting point: four weeks, one main lift a day, no sets yet.
+function starter(name){
+  const p=newPlan({name,weeks:4,days:0});
+  p.days=SPLITS[0].days.map(([day,lifts])=>({id:uid(),name:day,exercises:[newExercise(lifts[0],4)]}));return p;
+}
+if(!plan)plan=starter('My mesocycle');
+const ui={view:'quick',tbWeek:0,whole:'',extra:{},folded:{},scope:'all',metric:'vl',week:'r0',settings:false,fresh:''};
 let undo=[],redo=[],lastKey=null,lastJson=JSON.stringify(plan),saveError='';
 
 // ── Editing, saving, undo ──
@@ -39,7 +44,7 @@ function travel(from,to){
   if(!from.length)return;
   to.push(lastJson);plan=normalizePlan(JSON.parse(from.pop()));lastJson=JSON.stringify(plan);lastKey=null;persist();render();
 }
-function openPlan(p){plan=p;undo=[];redo=[];lastKey=null;lastJson=JSON.stringify(plan);ui.scope='all';ui.week='r0';ui.tbWeek=0;ui.fresh='';ui.extra={};render();}
+function openPlan(p){plan=p;undo=[];redo=[];lastKey=null;lastJson=JSON.stringify(plan);ui.scope='all';ui.week='r0';ui.tbWeek=0;ui.fresh='';ui.extra={};ui.folded={};render();}
 const find=id=>{for(const d of plan.days){const i=d.exercises.findIndex(e=>e.id===id);if(i>=0)return {day:d,i,ex:d.exercises[i]};}return null;};
 const allPresets=()=>[...store.presets(),...PRESETS];
 
@@ -108,28 +113,35 @@ function board(){
     </table></div><button type="button" class="btn" data-act="add-day">+ Training day</button>`;
 }
 const weekMenu=(w,i)=>`<select data-act="week" data-w="${i}" aria-label="${esc(w.label)} actions"><option value="">⋯</option><option value="copy">Duplicate week</option><option value="clear">Clear week</option>${plan.weeks.length>1?'<option value="delete">Delete week</option>':''}</select>`;
-const dayHead=(d,di)=>`<div class="day-head"><input data-f="day-name" data-id="${d.id}" value="${esc(d.name)}" aria-label="Day name" maxlength="60">
+const dayHead=(d,di)=>`<div class="day-head">${dayTag(d,di)}<input data-f="day-name" data-id="${d.id}" value="${esc(d.name)}" aria-label="Day name" maxlength="60">
         <select data-act="day" data-id="${d.id}" aria-label="${esc(d.name)} actions"><option value="">⋯</option>${di?'<option value="up">Move up</option>':''}${di<plan.days.length-1?'<option value="down">Move down</option>':''}<option value="copy">Duplicate day</option><option value="delete">Delete day</option></select></div>`;
 const pickButton=e=>`<button type="button" class="pick" data-act="pick" data-id="${e.id}" title="Choose from the exercise list" aria-label="Choose ${esc(e.name||'an exercise')} from the exercise list">☰</button>`;
 // ── Quick plan: a plain grid of sets, reps and % per week ──
 const badField=l=>{const t=lineText(l);return !t||parseGroup(t)?'':parseGroup(lineText({...l,pct:''}))?'pct':'reps';};
+// A day shows everything planned for it; a coach can fold it down to its main lift (the first exercise).
 function quick(){
-  const n=plan.weeks.length,schemes=allPresets().filter(p=>!p.rows[0].day);
-  return `<div class="board-wrap" tabindex="-1"><table class="quick"><thead><tr><th class="side" rowspan="2">Exercise</th>${plan.weeks.map((w,i)=>`<th colspan="3" class="wk ${w.type}"><div class="wk-head"><input data-f="week-label" data-w="${i}" value="${esc(w.label)}" aria-label="Week ${i+1} name" maxlength="40">${weekMenu(w,i)}</div></th>`).join('')}<th rowspan="2" class="add-week">${n<MAX_WEEKS?'<button type="button" data-act="add-week">+ Week</button>':''}</th></tr>
+  const n=plan.weeks.length;
+  return `<div class="board-wrap quick-wrap" tabindex="-1"><table class="quick"><thead><tr><th class="side" rowspan="2">Exercise</th>${plan.weeks.map((w,i)=>`<th colspan="3" class="wk ${w.type}"><div class="wk-head"><input data-f="week-label" data-w="${i}" value="${esc(w.label)}" aria-label="Week ${i+1} name" maxlength="40">${weekMenu(w,i)}</div></th>`).join('')}</tr>
     <tr class="srp">${plan.weeks.map(w=>['Sets','Reps','%'].map((x,k)=>`<th class="${k?'':'wk '}${w.type}">${x}</th>`).join('')).join('')}</tr></thead>
-    ${plan.days.map((d,di)=>`<tbody><tr class="day"><th class="side" colspan="${n*3+2}">${dayHead(d,di)}</th></tr></tbody>${d.exercises.map((e,ei)=>quickRows(d,e,ei,schemes)).join('')}
-    <tbody><tr class="add-row"><td class="side"><button type="button" data-act="add-ex" data-id="${d.id}">+ Exercise</button></td><td colspan="${n*3+1}"></td></tr></tbody>`).join('')}
-    </table></div><button type="button" class="btn" data-act="add-day">+ Training day</button>`;
+    ${plan.days.map((d,di)=>{
+      const shown=ui.folded[d.id]?d.exercises.slice(0,1):d.exercises;
+      return shown.length?shown.map((e,ei)=>quickRows(d,di,e,ei)).join(''):`<tbody class="q-day"><tr><th class="side">${dayLine(d,di)}<div class="ex-name"><select class="more" data-act="day" data-id="${d.id}" aria-label="${esc(d.name)} actions"><option value="">⋯</option>${dayOptions(di)}</select></div></th><td colspan="${n*3}"></td></tr></tbody>`;
+    }).join('')}
+    </table></div><div class="plan-bar"><button type="button" class="btn" data-act="add-day">+ Training day</button>${n<MAX_WEEKS?'<button type="button" class="btn" data-act="add-week">+ Week</button>':''}</div>`;
 }
-function quickRows(d,e,ei,schemes){
+const dayTag=(d,i)=>{const n=dayNumber(d.name,i);return n?`<span class="day-no">${n}</span>`:'';};
+const dayLine=(d,di)=>{
+  const more=d.exercises.length-1;
+  return `<div class="day-line">${dayTag(d,di)}<input data-f="day-name" data-id="${d.id}" value="${esc(d.name)}" aria-label="Day name" maxlength="60">${more>0?`<button type="button" data-act="fold-day" data-id="${d.id}" aria-expanded="${!ui.folded[d.id]}">${ui.folded[d.id]?`+${more} more`:'Main lift only'}</button>`:''}<button type="button" data-act="add-ex" data-id="${d.id}" title="Add an exercise to this day" aria-label="Add an exercise to ${esc(d.name)}">+</button></div>`;
+};
+const dayOptions=(di,p='')=>`${di?`<option value="${p}up">Move day up</option>`:''}${di<plan.days.length-1?`<option value="${p}down">Move day down</option>`:''}<option value="${p}copy">Duplicate day</option><option value="${p}delete">Delete day</option>`;
+function quickRows(d,di,e,ei){
   const weeks=e.cells.map(linesOf),label=e.name||'exercise',rows=Math.max(1,...weeks.map(l=>l.length))+(ui.extra[e.id]||0);
   const field=(w,l,k,name)=>{
     const line=weeks[w][l]||{},note=k==='pct'&&line.note;
     return `<td class="${k==='sets'?'wk ':''}${plan.weeks[w].type}${note?' noted':''}"><input data-f="g" data-id="${e.id}" data-w="${w}" data-l="${l}" data-k="${k}" value="${esc(line[k]??'')}"${k==='sets'?' inputmode="numeric"':''} maxlength="30" autocomplete="off" spellcheck="false"${k==='reps'&&line.note?` data-note="${esc(line.note)}"`:''}${note?` title="${esc(note)}"`:''} aria-invalid="${badField(line)===k}" aria-label="${esc(`${label}, ${plan.weeks[w].label}, line ${l+1}, ${name}`)}"></td>`;
   };
-  return `<tbody class="q-ex${rows===1?' one':''}" data-ex="${e.id}">${Array.from({length:rows},(_,l)=>`<tr>${l?'':`<th class="side" rowspan="${rows}"><div class="ex-name"><input data-f="name" data-id="${e.id}" value="${esc(e.name)}" placeholder="Exercise" list="exercise-list" aria-label="Exercise name" maxlength="100">${pickButton(e)}</div>
-    <div class="ex-opts"><select data-act="row-scheme" data-id="${e.id}" aria-label="Set and rep scheme for ${esc(label)}"><option value="">Scheme…</option>${presetGroups(schemes,'')}</select><button type="button" data-act="across" data-id="${e.id}" title="Copy the first filled week into every later week">Copy →</button><button type="button" data-act="add-line" data-id="${e.id}" title="Add a line of sets">+ Line</button>
-    <select data-act="ex" data-id="${e.id}" aria-label="${esc(label)} actions"><option value="">⋯</option><option value="fill">Progress week to week</option>${ei?'<option value="up">Move up</option>':''}${ei<d.exercises.length-1?'<option value="down">Move down</option>':''}<option value="copy">Duplicate</option><option value="save">Save as my scheme</option><option value="clear">Clear sets</option><option value="delete">Delete</option></select></div></th>`}${plan.weeks.map((_,w)=>field(w,l,'sets','sets')+field(w,l,'reps','reps')+field(w,l,'pct','percent')).join('')}<td></td></tr>`).join('')}</tbody>`;
+  return `<tbody class="q-ex${ei?'':' q-day'}${rows===1?' one':''}" data-ex="${e.id}">${Array.from({length:rows},(_,l)=>`<tr>${l?'':`<th class="side" rowspan="${rows}">${ei?'':dayLine(d,di)}<div class="ex-name"><input data-f="name" data-id="${e.id}" value="${esc(e.name)}" placeholder="Exercise" list="exercise-list" aria-label="Exercise name" maxlength="100">${pickButton(e)}<select class="more" data-act="ex" data-id="${e.id}" aria-label="${esc(label)} actions"><option value="">⋯</option><optgroup label="${esc(label)}"><option value="scheme">Set &amp; rep scheme…</option><option value="across">Copy first week across</option><option value="fill">Progress week to week…</option><option value="line">Add a line of sets</option>${ei?'<option value="up">Move up</option>':''}${ei<d.exercises.length-1?'<option value="down">Move down</option>':''}<option value="copy">Duplicate</option><option value="save">Save as my scheme</option><option value="clear">Clear sets</option><option value="delete">Delete</option></optgroup>${ei?'':`<optgroup label="${esc(d.name)}">${dayOptions(di,'day:')}</optgroup>`}</select></div></th>`}${plan.weeks.map((_,w)=>field(w,l,'sets','sets')+field(w,l,'reps','reps')+field(w,l,'pct','percent')).join('')}</tr>`).join('')}</tbody>`;
 }
 const gridInputs=(id,w)=>[...document.querySelectorAll(`input[data-f="g"][data-id="${id}"][data-w="${w}"]`)];
 function readGrid(id,w){
@@ -161,8 +173,7 @@ function pickScheme(id){
 }
 function blankPage(){
   if(ui.fresh===plan.id)store.remove(plan.id);
-  const p=newPlan({name:'New plan',weeks:4,days:1});p.days[0].exercises=Array.from({length:4},()=>newExercise('',4));
-  openNew(p);ui.fresh=plan.id;$('[data-f="name"]')?.focus();
+  openNew(starter('New plan'));ui.fresh=plan.id;gridInputs(plan.days[0].exercises[0].id,0)[0]?.focus();
 }
 function sumRows(s,ws,end=''){
   const row=k=>ws.map(w=>`<td data-sum="${k}" data-w="${w}">${s[w][k]}</td>`).join('')+end;
@@ -223,7 +234,7 @@ function sheetRange(from,to){
   };
   return `<h2 class="sheet-title">${esc(plan.name)}</h2><div class="board-wrap"><table class="board prog" style="min-width:${210+215*cols.length}px"><thead><tr><th class="side corner">Exercise</th>${cols.map(c=>`<th class="week ${c.type}">${esc(c.label)}${c.type==='load'||c.label.toLowerCase()===c.type?'':` <span class="small">${c.type==='deload'?'Deload':'Test'}</span>`} <span class="small">${weekDate(c.w)}</span></th>`).join('')}</tr>
     ${sumRows(s,cols.map(c=>c.w))}</thead>
-    ${plan.days.map((d,di)=>`<tbody><tr class="day"><th class="side" colspan="${cols.length+1}"><span class="day-name">${esc(d.name)}</span></th></tr>${d.exercises.map((ex,ei)=>`<tr class="prog-ex"><th class="side">${ex.tag?`${esc(ex.tag)} `:''}${esc(ex.name||'Unnamed exercise')}</th>${cols.map((c,i)=>cell(ex,byWeek[i][di].exercises[ei],c)).join('')}</tr>`).join('')}</tbody>`).join('')}</table></div>`;
+    ${plan.days.map((d,di)=>`<tbody><tr class="day"><th class="side" colspan="${cols.length+1}"><span class="day-name">${esc(dayTitle(d,di))}</span></th></tr>${d.exercises.map((ex,ei)=>`<tr class="prog-ex"><th class="side">${ex.tag?`${esc(ex.tag)} `:''}${esc(ex.name||'Unnamed exercise')}</th>${cols.map((c,i)=>cell(ex,byWeek[i][di].exercises[ei],c)).join('')}</tr>`).join('')}</tbody>`).join('')}</table></div>`;
 }
 function sheetOne(w){
   const days=sheetWeek(plan,w);
@@ -316,19 +327,19 @@ app.addEventListener('change',ev=>{
   else if(f==='plan-unit')edit(()=>{const k=el.value==='kg'?1/2.20462262:2.20462262;if(el.value!==plan.unit){for(const l of plan.lifts)if(l.max)l.max=Math.round(l.max*k);plan.round=el.value==='kg'?2.5:5;}plan.unit=el.value;});
   else if(['name','week-label','day-name','lift-name','plan-name','plan-start'].includes(f))relabel();
 });
+const copyAcross=ex=>{const i=ex.cells.findIndex(c=>c.trim());if(i>=0)edit(()=>{ex.cells=ex.cells.map((c,w)=>w>i?ex.cells[i]:c);});};
 const move=(list,i,d)=>{const [x]=list.splice(i,1);list.splice(i+d,0,x);};
 const copyEx=e=>({...structuredClone(e),id:uid()});
 function menu(act,v,id,w){
   if(act==='ex'){
     const {day,i,ex}=find(id);
-    if(v==='save')return savePreset(ex);if(v==='fill')return fillDialog(id);
+    if(v.startsWith('day:'))return menu('day',v.slice(4),day.id);
+    if(v==='save')return savePreset(ex);if(v==='fill')return fillDialog(id);if(v==='scheme')return presetDialog(id);if(v==='line')return addLine(id);if(v==='across')return copyAcross(ex);
+    if(v==='copy'||v==='down')ui.folded[day.id]=false;
     edit(()=>{
       if(v==='up')move(day.exercises,i,-1);if(v==='down')move(day.exercises,i,1);
       if(v==='copy')day.exercises.splice(i+1,0,copyEx(ex));if(v==='clear')ex.cells=ex.cells.map(()=>'');if(v==='delete')day.exercises.splice(i,1);
     });
-  }else if(act==='row-scheme'){
-    const p=allPresets().find(x=>x.id===v),{day,ex}=find(id);ui.extra[id]=0;
-    if(p)edit(()=>{ex.cells=ex.cells.map(()=>'');applyPreset(plan,day.id,id,p);});
   }else if(act==='day')edit(()=>{
     const i=plan.days.findIndex(d=>d.id===id),d=plan.days[i];
     if(v==='up')move(plan.days,i,-1);if(v==='down')move(plan.days,i,1);if(v==='delete')plan.days.splice(i,1);
@@ -350,14 +361,13 @@ app.addEventListener('click',ev=>{
     undo:()=>travel(undo,redo),redo:()=>travel(redo,undo),
     'add-week':()=>edit(()=>addWeek(plan)),
     'add-day':()=>{if(plan.days.length<14)edit(()=>plan.days.push({id:uid(),name:`Day ${plan.days.length+1}`,exercises:[newExercise('',plan.weeks.length)]}));},
-    'add-ex':()=>{const e=newExercise('',plan.weeks.length);edit(()=>plan.days.find(d=>d.id===id).exercises.push(e));$(`[data-f="name"][data-id="${e.id}"]`)?.focus();},
+    'add-ex':()=>{const e=newExercise('',plan.weeks.length);edit(()=>plan.days.find(d=>d.id===id).exercises.push(e));if(ui.folded[id]){ui.folded[id]=false;render();}$(`[data-f="name"][data-id="${e.id}"]`)?.focus();},
     'add-lift':()=>edit(()=>plan.lifts.push({id:uid(),name:'New lift',max:''})),
     'del-lift':()=>edit(()=>{plan.lifts=plan.lifts.filter(l=>l.id!==id);plan.days.forEach(d=>d.exercises.forEach(e=>{if(e.lift===id)e.lift='';}));}),
     'tb-week':()=>{ui.tbWeek=Number(b.dataset.to);render();},'tb-csv':()=>download(`${fileName()}-teambuildr.csv`,'\ufeff'+tbCsv(plan,!!ui.whole),'text/csv'),
     turn:()=>{ui.week=b.dataset.to;render();},
     settings:()=>{ui.settings=!ui.settings;render();},
-    fill:()=>fillDialog(id),pick:()=>exerciseDialog(id),preset:()=>presetDialog(id),blank:blankPage,'add-line':()=>addLine(id),
-    across:()=>{const {ex}=find(id),i=ex.cells.findIndex(c=>c.trim());if(i>=0)edit(()=>{ex.cells=ex.cells.map((c,w)=>w>i?ex.cells[i]:c);});},new:newDialog,help:helpDialog,
+    fill:()=>fillDialog(id),pick:()=>exerciseDialog(id),preset:()=>presetDialog(id),blank:blankPage,'fold-day':()=>{ui.folded[id]=!ui.folded[id];render();$(`[data-act="fold-day"][data-id="${id}"]`)?.focus();},new:newDialog,help:helpDialog,
     'dup-plan':()=>{const p=normalizePlan({...structuredClone(plan),id:uid(),name:`${plan.name} copy`});openPlan(p);persist();render();},
     'del-plan':()=>ask('Delete this plan?',`“${esc(plan.name)}” will be removed from this browser. This can’t be undone.`,'Delete',()=>{
       store.remove(plan.id);const next=store.get(store.list()[0]?.id);openPlan(next||newPlan());persist();render();}),
@@ -527,7 +537,7 @@ function newDialog(){
 }
 function helpDialog(){
   const rows=[['5x5 @75','5 sets of 5 at 75% of 1RM'],['5/3/1+ @75/85/95%TM','Three sets at different loads, last one max reps, % of training max'],['4x6 @RPE8','By effort (RPE or RIR)'],['3x8/side @50lb','Each side, with a set weight'],['10+ @100%10RM','Percent of a 10-rep max'],['3x30s · 3x20yd · 3x10 @BW','Time, distance, bodyweight'],['5x3 @80 (3s down)','Put notes in brackets']];
-  dialog('How to use the planner',`<p><b>Quick plan</b> is the simple grid: type sets, reps and % for each week, or pick a scheme for the whole page or for one exercise. The ☰ button beside an exercise opens the full list by category, where you can also add your own exercises. <b>Board</b> and <b>Entry sheet</b> show the same plan with volume, intensity and weights. <b>TeamBuildr</b> lists each week the way TeamBuildr takes it, ready to copy box by box.</p><p>On the board, type sets into a week the way you’d write them on a whiteboard. Put different set groups on new lines.</p><table class="help">${rows.map(([a,b])=>`<tr><td><code>${esc(a)}</code></td><td>${esc(b)}</td></tr>`).join('')}</table>
+  dialog('How to use the planner',`<p><b>Quick plan</b> is the simple grid: type sets, reps and % for each week, or pick a scheme for the whole page or for one exercise. It starts with one main lift per day; + adds an exercise to that day. “Main lift only” folds a day down to its first exercise. The ☰ button beside an exercise opens the full list by category, where you can also add your own exercises. <b>Board</b> and <b>Entry sheet</b> show the same plan with volume, intensity and weights. <b>TeamBuildr</b> lists each week the way TeamBuildr takes it, ready to copy box by box.</p><p>On the board, type sets into a week the way you’d write them on a whiteboard. Put different set groups on new lines.</p><table class="help">${rows.map(([a,b])=>`<tr><td><code>${esc(a)}</code></td><td>${esc(b)}</td></tr>`).join('')}</table>
     <p>A bare number after @ up to 120 is a percentage; above that it is a weight. Alt + arrow keys move between cells.</p>
     <h3>What the numbers mean</h3><ul><li><b>Volume load:</b> sets × reps × weight. Needs a max or a typed weight.</li><li><b>Relative volume:</b> reps × % of 1RM, added up. Needs no max, so it suits whole-team planning.</li><li><b>Average intensity:</b> average % of 1RM, weighted by reps.</li><li><b>▲ ▼:</b> change from the last loading week. ⚠ marks a rise over your limit.</li><li>Rep ranges count at the midpoint, max-rep sets at the written number, and “/side” counts both sides. Weights marked ~ are estimated from RPE.</li></ul>
     <h3>APRE adjustments</h3><table class="help"><tr>${APRE_TABLE.head.map(h=>`<th>${h}</th>`).join('')}</tr>${APRE_TABLE.rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table>

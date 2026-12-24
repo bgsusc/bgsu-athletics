@@ -27,10 +27,13 @@ runtime dependencies, no Supabase, no sign-in, no athlete data (maxes are exampl
 - Saving: localStorage, one key per plan (`bgsu-planner:plan:<id>`). Sharing between coaches or
   devices would need a Supabase table, which is an owner decision.
 
+- A new plan starts with one main lift on each of four days and no sets. A template's accessory rows (such as BBB) are
+  always shown; "Main lift only" folds one day on screen and changes nothing in the plan.
+- Days are numbered everywhere (`dayTitle` in `sheet.js`); a day with its own name reads "Day 2: Upper".
 - Quick plan is the first page: a plain grid of sets, reps and % per week, no totals. It edits the same cells
   as the board. Half-typed or unreadable entries are kept and flagged, not counted.
 - Quick plan's scheme menu fills a page that has exercise names but no sets; otherwise it opens the scheme as
-  a new plan. Each exercise has its own scheme menu too (without the whole-week presets).
+  a new plan. Each exercise's ⋯ menu has its own schemes too (without the whole-week presets).
 - The board's Plan menu lists saved plans, then every preset. Picking a preset opens it as a new plan on 4 days
   (New plan offers other splits). If nothing in it was changed, the next preset picked replaces it.
 - Entry sheet: four weeks side by side by default (equal sets grouped), or one week set by set.
