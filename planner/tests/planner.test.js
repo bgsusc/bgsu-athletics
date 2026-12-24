@@ -5,6 +5,8 @@ import {cellTotals,weekTotals,avgIntensity,compareIndex,change,isJump,rmFactor} 
 import {progressText,deloadText,fillRight} from '../src/progress.js';
 import {PRESETS,SPLITS} from '../src/presets.js';
 import {newPlan,newExercise,normalizePlan,applyPreset,planFromPreset,addWeek,createStore,EXERCISES,CATEGORIES} from '../src/store.js';
+import {tbWeek,tbCsv} from '../src/teambuildr.js';
+import {COMMON,LIBRARY,searchLibrary} from '../src/exercises.js';
 import {linesOf,cellOf,spreadPct} from '../src/quick.js';
 import {sheetWeek,planCsv,groupSets} from '../src/sheet.js';
 
@@ -146,6 +148,30 @@ test('quick plan lines keep every preset exactly and survive half-typed entries'
   const three=linesOf('5/3/1+');three[0].pct='75/85/95 tm';assert.equal(cellOf(spreadPct(three,0)),'5/3/1+ @75/85/95%TM');
   three[2].pct='90';assert.equal(spreadPct(three,0),null);
   for(const l of [{sets:'5',reps:'',pct:''},{sets:'',reps:'',pct:'75'},{sets:'5',reps:'',pct:'75'},{sets:'5',reps:'5',pct:'7x'}]){const [b]=linesOf(cellOf([l]));assert.deepEqual([b.sets,b.reps,b.pct],[l.sets,l.reps,l.pct]);}
+});
+test('exercise library is grouped, has no repeats and is easy to search',()=>{
+  const names=LIBRARY.flatMap(s=>s.exercises.map(e=>e.name)),lifts=newPlan().lifts.map(l=>l.id);
+  assert.equal(new Set(names.map(n=>n.toLowerCase())).size,names.length);
+  for(const e of COMMON.exercises)assert.ok(EXERCISES[e.name],e.name);
+  for(const s of LIBRARY){assert.ok(CATEGORIES.includes(s.category),s.name);for(const e of s.exercises)assert.ok(!e.lift||lifts.includes(e.lift),e.name);}
+  const hits=q=>searchLibrary(q).flatMap(s=>s.exercises.map(e=>e.name));
+  assert.deepEqual(hits(''),names);assert.deepEqual(hits('bulgarian'),['Rear Foot Elevated Split Squat']);assert.ok(hits('dumbbell bench').includes('DB Bench Press'));
+  assert.ok(hits('pullup').includes('Pull-Up'));assert.ok(hits('hex bar').includes('Trap Bar Deadlift'));assert.ok(hits('bicep').includes('Hammer Curl')&&!hits('bicep').includes('Lying Leg Curl'));assert.deepEqual(hits('zzz'),[]);
+});
+test('own exercises are saved, found by search, replaced by name and removed',()=>{
+  const m=new Map(),storage={get length(){return m.size;},key:i=>[...m.keys()][i],getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)},store=createStore(storage);
+  store.saveExercise({name:' Falcon  Squat ',section:'Single leg',lift:'squat'});store.saveExercise({name:'  '});
+  assert.deepEqual(store.exercises(),[{name:'Falcon Squat',section:'Single leg',lift:'squat'}]);
+  assert.deepEqual(searchLibrary('falcon',store.exercises()).map(s=>[s.name,s.exercises.map(e=>e.name)]),[['Single leg',['Falcon Squat']]]);
+  store.saveExercise({name:'falcon squat',section:'nope'});assert.deepEqual(store.exercises(),[{name:'falcon squat',section:'Squat',lift:''}]);
+  store.removeExercise('falcon squat');assert.deepEqual(store.exercises(),[]);m.set('bgsu-planner:exercises','{bad');assert.deepEqual(store.exercises(),[]);
+});
+test('TeamBuildr page writes sets, comma-separated reps and true 1RM percentages',()=>{
+  const row=(cell,whole)=>{const p=planFromPreset(PRESETS[0],SPLITS[1],'T');p.days[0].exercises[0].cells[0]=cell;const e=tbWeek(p,0,whole)[0].exercises[0];return [e.sets,e.reps,e.pct,e.max,e.notes];};
+  assert.deepEqual(row('5/3/1+ @75/85/95%TM'),['3','5,3,1+','67.5,76.5,85.5','Back Squat','']);assert.deepEqual(row('5/3/1+ @75/85/95%TM',true)[2],'68,77,86');
+  assert.deepEqual(row('5x5 @75'),['5','5','75','Back Squat','']);assert.deepEqual(row('5/5 @55/62.5\n3x10 @67.5'),['5','5,5,10,10,10','55,62.5,67.5,67.5,67.5','Back Squat','']);
+  assert.deepEqual(row('3x8/side @50lb (slow)'),['3','8','','','50lb; each side; slow']);assert.deepEqual(row('3xAMRAP @BW'),['3','A','','','BW']);assert.deepEqual(row('4x4-6 @RPE8'),['4','4-6','','','RPE8']);assert.equal(row('3x5 @225')[4],'225 lb');
+  const p=planFromPreset(PRESETS[0],SPLITS[1],'T');assert.match(tbCsv(p),/5s week,Day 1,,Back Squat,3,"5,5,5\+","58.5,67.5,76.5",Back Squat,/);
 });
 test('weeks stay aligned with cells',()=>{
   const p=plan();p.days[0].exercises[0].cells=['a','b','c','d'];addWeek(p,{label:'x',type:'load'},2,1);

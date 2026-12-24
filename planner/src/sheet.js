@@ -24,7 +24,7 @@ export function groupSets(sets){
   return out;
 }
 // Text cells starting with = + - @ are prefixed so a spreadsheet does not run them as formulas.
-const csv=v=>{let s=String(v);if(/^[=+\-@\t]/.test(s))s=`'${s}`;return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;};
+export const csv=v=>{let s=String(v);if(/^[=+\-@\t]/.test(s))s=`'${s}`;return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;};
 export function planCsv(plan){
   const rows=[['Week','Day','Order','Exercise','Set','Reps','% of 1RM','Weight','RPE / BW','Notes']];
   plan.weeks.forEach((wk,w)=>sheetWeek(plan,w).forEach(d=>d.exercises.forEach(e=>{
