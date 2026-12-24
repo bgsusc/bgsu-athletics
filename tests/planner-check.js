@@ -25,19 +25,21 @@ try{
   // Quick plan: the first page is only sets, reps and % per week. Scheme menu, typing, keyboard, copy across.
   const g=(ex,w,l,k)=>page.locator('.q-ex').nth(ex).locator(`input[data-w="${w}"][data-l="${l}"][data-k="${k}"]`),vals=async(ex,w,l)=>Promise.all(['sets','reps','pct'].map(k=>g(ex,w,l,k).inputValue()));
   const view=v=>page.locator(`[data-view="${v}"]`).click(),names=()=>page.locator('[data-ui="scheme"] option').count();
+  const rowMenu=(ex,v)=>page.locator('.q-ex .more').nth(ex).selectOption(v);
   assert.ok(await names()>45,'every scheme is in the main menu');
-  await page.locator('[data-act="blank"]').click();await page.keyboard.type('Back Squat');
-  await page.keyboard.press('Tab');await g(0,0,0,'sets').click();
+  // It starts bare: one main lift per day, four weeks, no sets.
+  assert.deepEqual(await page.locator('.q-ex [data-f="name"]').evaluateAll(n=>n.map(x=>x.value)),['Back Squat','Bench Press','Deadlift','Overhead Press']);assert.equal(await page.locator('.wk-head').count(),4);await shot('start');
+  await page.locator('[data-act="blank"]').click();assert.equal(await page.locator('.q-ex').count(),4);
   for(const t of ['5','5','70','5','5','75'])  {await page.keyboard.type(t);await page.keyboard.press('Tab');}
   assert.deepEqual([await vals(0,0,0),await vals(0,1,0)],[['5','5','70'],['5','5','75']]);
   await g(0,1,0,'pct').click();await page.keyboard.press('Enter');await page.keyboard.type('80');await page.keyboard.press('Shift+Tab');await page.keyboard.type('3');await page.keyboard.press('Shift+Tab');await page.keyboard.type('1');
-  await g(0,2,0,'reps').fill('5/3/1+');await g(0,2,0,'pct').fill('75/85/95 TM');await page.keyboard.press('Tab');await page.waitForTimeout(50);
+  await g(0,2,0,'reps').fill('5/3/1+');await g(0,2,0,'pct').click();await page.waitForTimeout(50);await g(0,2,0,'pct').fill('75/85/95 TM');await page.keyboard.press('Tab');await page.waitForTimeout(50);
   assert.deepEqual(await vals(0,2,2),['1','1+','95 TM']);assert.equal(await page.evaluate(()=>`${document.activeElement.dataset.w}${document.activeElement.dataset.k}`),'3sets','typing place is kept');
   await g(0,3,0,'sets').fill('4');await page.keyboard.press('Tab');await page.waitForTimeout(50);assert.equal(await g(0,3,0,'reps').getAttribute('aria-invalid'),'true');
   await page.keyboard.type('6');await page.keyboard.press('Tab');await page.keyboard.type('72.5');await shot('quick');
   await view('board');assert.deepEqual(await page.locator('tr.ex').first().locator('textarea').evaluateAll(n=>n.map(x=>x.value)),['5x5 @70','5x5 @75\n1x3 @80','5/3/1+ @75/85/95%TM','4x6 @72.5']);
-  await view('quick');await page.locator('[data-act="across"]').first().click();assert.deepEqual(await vals(0,3,0),['5','5','70']);await page.locator('#undo').click();assert.deepEqual(await vals(0,3,0),['4','6','72.5']);
-  await page.locator('[data-act="row-scheme"]').nth(1).selectOption('mj-plateau-5');assert.deepEqual(await vals(1,1,0),['5','5','72']);assert.deepEqual(await vals(0,0,0),['5','5','70'],'other exercises stay');
+  await view('quick');await rowMenu(0,'across');assert.deepEqual(await vals(0,3,0),['5','5','70']);await page.locator('#undo').click();assert.deepEqual(await vals(0,3,0),['4','6','72.5']);
+  await rowMenu(1,'scheme');await page.selectOption('#preset-select','mj-plateau-5');await page.locator('dialog [type="submit"]').click();assert.deepEqual(await vals(1,1,0),['5','5','72']);assert.deepEqual(await vals(0,0,0),['5','5','70'],'other exercises stay');
   // Exercise list: browse by category, search, pick; the pick sets the max its percentages use.
   await page.locator('[data-act="pick"]').nth(2).click();assert.equal(await page.locator('.pick-list h3').first().innerText(),'Most common lifts');assert.equal(await page.locator('[data-pick]').first().innerText(),'Back Squat');assert.ok(await page.locator('.pick-list section').count()>15);await shot('exercises');
   await page.selectOption('#pick-group','Olympic lifts');assert.equal(await page.locator('.pick-list section').count(),1);await page.locator('[data-pick="Hang Power Clean"]').click();
@@ -57,14 +59,39 @@ try{
   assert.match(await page.locator('.tb tbody tr').first().innerText(),/Back Squat[\s\S]*3[\s\S]*5,3,1\+[\s\S]*67\.5,76\.5,85\.5/);
   await page.locator('.copy').nth(3).click();await page.waitForSelector('.copied');assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'67.5,76.5,85.5');await shot('teambuildr');
   await page.selectOption('[data-ui="whole"]','1');assert.match(await page.locator('.tb').first().innerText(),/68,77,86/);await view('quick');
+  // Speed and Conditioning: same grid. Type, copy across, progress, pick a drill, add progressions, weekly totals.
+  const r=(row,w,k)=>page.locator('.r-row').nth(row).locator(`input[data-w="${w}"][data-k="${k}"]`),weekReps=async row=>page.locator('.r-row').nth(row).locator('input[data-k="reps"]').evaluateAll(n=>n.map(x=>x.value)),tot=()=>page.locator('#run-totals').innerText();
+  const runMenu=(row,v)=>page.locator('.r-row .more').nth(row).selectOption(v);
+  await view('speed');assert.equal(await page.locator('.r-row').count(),1);await shot('speed-start');
+  await page.locator('[data-act="run-pick"]').click();await page.selectOption('#pick-group','accel');assert.equal(await page.locator('.pick-list section').count(),2,'acceleration drills and their plyometrics');await shot('drills');await page.locator('[data-pick="2-Point Start"]').click();
+  for(const t of ['2','3','10','95','1min']){await page.keyboard.type(t);await page.keyboard.press('Tab');}
+  assert.match(await tot(),/Acceleration\s+60 yd/);await runMenu(0,'fill');await page.locator('dialog [type="submit"]').click();
+  assert.deepEqual(await weekReps(0),['3','4','5','6']);assert.match(await tot(),/60 yd\s+80 yd ⚠ ▲ 33%/);
+  await page.locator('#undo').click();assert.deepEqual(await weekReps(0),['3','','','']);await page.locator('#redo').click();
+  await r(0,1,'work').fill('soon');await page.keyboard.press('Tab');assert.equal(await r(0,1,'work').getAttribute('aria-invalid'),'true');await r(0,1,'work').fill('10');
+  await page.locator('[data-act="run-add"]').click();await page.keyboard.type('Falcon Hop');await page.locator('[data-act="run-pick"]').nth(1).click();await page.keyboard.type('Falcon Hop');await page.keyboard.press('Enter');await page.selectOption('#own-goal','p-accel');await page.click('#own-save');
+  await r(1,0,'reps').fill('5');assert.match(await tot(),/Jump contacts\s+5/);
+  await page.selectOption('[data-ui="prog"]','gen-maxv');assert.equal(await page.locator('.r-row').count(),6);assert.deepEqual(await weekReps(0),['3','4','5','6'],'what was planned stays');assert.match(await tot(),/Max velocity/);await shot('speed');
+  await view('cond');await page.selectOption('[data-ui="prog"]','mj-tempo-1');assert.deepEqual(await weekReps(0),['6','8','10','']);assert.match(await tot(),/Work time\s+4\.5 min/);
+  await page.locator('[data-f="plan-mas"]').fill('4');assert.match(await tot(),/Distance\s+1,535 yd/);await shot('conditioning');
+  await page.reload();await view('cond');assert.deepEqual(await weekReps(0),['6','8','10','']);await view('tb');assert.match(await page.locator('#sheet').innerText(),/Day 1 speed[\s\S]*2-Point Start[\s\S]*Day 1 conditioning[\s\S]*Tempo Strides/);await shot('teambuildr-runs');
+  await page.setViewportSize({width:1000,height:650});for(const v of ['quick','speed','cond']){await view(v);assert.deepEqual(await page.evaluate(()=>{const w=document.querySelector('.board-wrap');return [w.scrollWidth-w.clientWidth,document.querySelector('.top').offsetHeight<70];}),[0,true],`four weeks and the menu fit an iPad: ${v}`);}
+  await page.setViewportSize({width:390,height:800});await view('speed');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'speed page fits a phone');await page.setViewportSize({width:1440,height:950});await view('quick');
   // Exercise names first, then one scheme for the whole page; on a filled page the scheme opens as its own plan.
   await page.locator('[data-act="blank"]').click();await page.locator('[data-f="name"]').first().fill('Bench Press');await page.locator('[data-f="name"]').nth(1).fill('Hip Thrust');
-  await page.selectOption('[data-ui="scheme"]','baker-w1');assert.equal(await page.locator('.wk-head').count(),8);assert.deepEqual([await vals(1,1,0),await vals(2,0,0)],[['3','12','62.5'],['','','']]);
+  await page.selectOption('[data-ui="scheme"]','baker-w1');assert.equal(await page.locator('.wk-head').count(),8);assert.deepEqual([await vals(1,1,0),await vals(2,0,0)],[['3','12','62.5'],['3','15','55']]);
   await page.selectOption('[data-ui="scheme"]','cowboy-squat');assert.equal(await page.locator('.q-ex').count(),3);
   const mine=page.locator('[data-ui="plan"]');assert.equal(await mine.locator('option').count(),4);
-  // Put things back to the example plan.
-  for(let i=0;i<3;i++){await view('board');await page.locator('[data-act="del-plan"]').click();await page.locator('dialog [type="submit"]').click();}
-  assert.equal(await page.locator('tr.ex').count(),8,'example plan: 4 lifts + 4 BBB rows');
+  // A template's accessory rows stay visible; a day can be folded to its main lift.
+  await page.selectOption('[data-ui="scheme"]','531-bbb');assert.equal(await page.locator('.q-ex').count(),8);await shot('bbb');
+  await page.locator('[data-act="fold-day"]').first().click();assert.equal(await page.locator('.q-ex').count(),7);await page.locator('[data-act="fold-day"]').first().click();assert.equal(await page.locator('.q-ex').count(),8);
+  await page.locator('[data-act="add-ex"]').nth(1).click();await page.keyboard.type('Dip');assert.equal(await page.locator('.q-ex').count(),9);
+  await rowMenu(4,'delete');assert.equal(await page.locator('.q-ex').count(),8);
+  // Leave one saved plan with 5/3/1 BBB on it.
+  await page.locator('[data-f="plan-name"]').fill('Example: 5/3/1 Boring But Big');await view('board');
+  for(const o of await page.locator('[data-ui="plan"] optgroup[label="Your plans"] option').evaluateAll(n=>n.map(x=>[x.value,x.textContent]))){
+    if(o[1].startsWith('Example'))continue;await page.selectOption('[data-ui="plan"]',o[0]);await page.locator('[data-act="del-plan"]').click();await page.locator('dialog [type="submit"]').click();}
+  assert.equal(await page.locator('tr.ex').count(),8,'4 lifts + 4 BBB rows');
   await shot('board');
 
   // Pick a preset straight from the Plan menu; an unchanged one is replaced by the next pick, an edited one is kept.

@@ -13,6 +13,10 @@ runtime dependencies, no Supabase, no sign-in, no athlete data (maxes are exampl
   Coaches' own exercises are saved in their browser (`bgsu-planner:exercises`), not in this file.
 - `src/teambuildr.js`: a week written for TeamBuildr's Build screen, and its CSV.
 - `src/quick.js`: Quick plan lines (sets, reps, %) to and from shorthand.
+- `src/drills.js`: speed drills and conditioning modalities by goal (add names there). Coaches' own are saved in
+  their browser (`bgsu-planner:drills`).
+- `src/running.js`: Speed & agility and Conditioning rows: reading boxes, weekly volume, progressing weeks.
+- `src/progressions.js`: ready-made speed and conditioning progressions. `src/run-view.js`: both pages.
 - `src/sheet.js`: entry sheet and CSV (percentages converted to true 1RM).
 - `src/main.js`, `src/styles.css`: interface.
 
@@ -27,10 +31,13 @@ runtime dependencies, no Supabase, no sign-in, no athlete data (maxes are exampl
 - Saving: localStorage, one key per plan (`bgsu-planner:plan:<id>`). Sharing between coaches or
   devices would need a Supabase table, which is an owner decision.
 
+- A new plan starts with one main lift on each of four days and no sets. A template's accessory rows (such as BBB) are
+  always shown; "Main lift only" folds one day on screen and changes nothing in the plan.
+- Days are numbered everywhere (`dayTitle` in `sheet.js`); a day with its own name reads "Day 2: Upper".
 - Quick plan is the first page: a plain grid of sets, reps and % per week, no totals. It edits the same cells
   as the board. Half-typed or unreadable entries are kept and flagged, not counted.
 - Quick plan's scheme menu fills a page that has exercise names but no sets; otherwise it opens the scheme as
-  a new plan. Each exercise has its own scheme menu too (without the whole-week presets).
+  a new plan. Each exercise's ⋯ menu has its own schemes too (without the whole-week presets).
 - The board's Plan menu lists saved plans, then every preset. Picking a preset opens it as a new plan on 4 days
   (New plan offers other splits). If nothing in it was changed, the next preset picked replaces it.
 - Entry sheet: four weeks side by side by default (equal sets grouped), or one week set by set.
@@ -39,6 +46,23 @@ runtime dependencies, no Supabase, no sign-in, no athlete data (maxes are exampl
   as many as possible, and custom % of a tracked 1RM (checked December 2026 from search results; its site was not
   reachable, and nothing was tried in a TeamBuildr account). No documented import of a whole program from a
   file was found, so the page is copy and paste, box by box.
+
+- Speed & agility and Conditioning use the plan's own weeks but their own days (`plan.run.speed`, `plan.run.cond`).
+  Each week holds sets, reps, distance/time, intensity and rest as typed. Plans saved before December 2026 have no
+  `run`; loading adds an empty page. Adding, deleting or duplicating a week changes lifts and runs together.
+- Speed volume: distance by goal, distance at 95% or faster, distance-weighted intensity (technique drills left out)
+  and jump contacts (throws left out). Build-up distance counts. Conditioning volume: work time, distance, time with
+  rest. Rows whose time is unknown are counted in "Rows not in total time", never guessed.
+- `% MAS` turns time into distance only when a team MAS (m/s) is entered.
+- Adding a progression never replaces what is planned; it adds weeks if the plan is shorter.
+
+## Speed and conditioning sources
+- BGSU staff 2022 summer speed (weeks 1-12, main drills only) and conditioning (phases 1-3), and the staff speed and
+  agility presentation.
+- Mladen Jovanovic, *HIIT Manual*; Joel Jamieson, *Ultimate MMA Conditioning*; James Smith, *Applied Sprint Training*.
+  Mladen's and Smith's weeks are theirs. Jamieson gives ranges, so except for explosive repeats the weekly steps are
+  ours inside his ranges, and the page says so. "General examples" are ours. Same copyright rule as below: numbers
+  and our own descriptions only.
 
 ## Presets
 - 5/3/1 (main sets, BBB, FSL, SSL, BBS, deload) and APRE 3/6/10 (sets and adjustment table) were

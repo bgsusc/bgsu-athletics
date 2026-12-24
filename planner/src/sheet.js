@@ -3,10 +3,13 @@
 import {cellTotals} from './metrics.js';
 import {formatRep,formatLoad} from './parse.js';
 
+// Every day is numbered. A day with its own name, such as Monday or Upper, reads "Day 2: Upper".
+export const dayNumber=(name,i)=>/^day\s*\d/i.test(name.trim())?'':`Day ${i+1}`;
+export const dayTitle=(d,i)=>[dayNumber(d.name,i),d.name].filter(Boolean).join(': ');
 export const pctText=p=>`${Math.round(p*1000)/10}%`;
 // `all` keeps exercises with nothing planned that week, so weeks line up side by side.
 export function sheetWeek(plan,w,all=false){
-  return plan.days.map(d=>({name:d.name,exercises:d.exercises.map(e=>{
+  return plan.days.map((d,i)=>({name:dayTitle(d,i),exercises:d.exercises.map(e=>{
     const t=cellTotals(e.cells[w]||'',plan,e);
     return {tag:e.tag,name:e.name||'Unnamed exercise',unread:t.errors?e.cells[w]:'',sets:t.resolved.map((s,i)=>({n:i+1,reps:formatRep(s.rep,s.measure,s.each),
       pct:s.pct!==null&&!s.estimated&&s.load?.kind==='pct'?pctText(s.pct):'',

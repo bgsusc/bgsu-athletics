@@ -109,7 +109,7 @@ export const PRESETS=[
   {id:'inseason',group:'General',name:'In-season strength (4 weeks)',note:'Low volume, moderately heavy work to hold strength between games.',weeks:wk(4,[4]),rows:[{suffix:'',cells:['3x3 @80%','3x3 @83%','3x2 @87%','2x3 @75%']}]},
 ];
 export const SPLITS=[
-  {id:'4',name:'4 days: Squat / Bench / Deadlift / Press',days:[['Lower 1',['Back Squat']],['Upper 1',['Bench Press']],['Lower 2',['Deadlift']],['Upper 2',['Overhead Press']]]},
+  {id:'4',name:'4 days: Squat / Bench / Deadlift / Press',days:[['Day 1',['Back Squat']],['Day 2',['Bench Press']],['Day 3',['Deadlift']],['Day 4',['Overhead Press']]]},
   {id:'3',name:'3 days: Squat / Bench / Deadlift',days:[['Day 1',['Back Squat']],['Day 2',['Bench Press']],['Day 3',['Deadlift']]]},
   {id:'2',name:'2 days: Squat + Bench / Deadlift + Press',days:[['Day 1',['Back Squat','Bench Press']],['Day 2',['Deadlift','Overhead Press']]]},
 ];
