@@ -7,6 +7,10 @@ import {PRESETS,SPLITS} from '../src/presets.js';
 import {newPlan,newExercise,normalizePlan,applyPreset,planFromPreset,addWeek,createStore,EXERCISES,CATEGORIES} from '../src/store.js';
 import {tbWeek,tbCsv} from '../src/teambuildr.js';
 import {COMMON,LIBRARY,searchLibrary} from '../src/exercises.js';
+import {tbDays} from '../src/teambuildr.js';
+import {DRILLS,findDrill,searchDrills,goalsOf} from '../src/drills.js';
+import {PROGRESSIONS,progressionRows,weeksOf} from '../src/progressions.js';
+import {readWork,readRest,cellStats,runTotals,newRow,progressRow,copyAcross,cellFilled,runRows} from '../src/running.js';
 import {linesOf,cellOf,spreadPct} from '../src/quick.js';
 import {sheetWeek,planCsv,groupSets,dayTitle} from '../src/sheet.js';
 
@@ -179,4 +183,60 @@ test('days are numbered, keeping a name the coach gave them',()=>{
 test('weeks stay aligned with cells',()=>{
   const p=plan();p.days[0].exercises[0].cells=['a','b','c','d'];addWeek(p,{label:'x',type:'load'},2,1);
   assert.deepEqual(p.days[0].exercises[0].cells,['a','b','b','c','d']);
+});
+
+const c=(sets,reps,work='',int='',rest='')=>({sets,reps,work,int,rest});
+const run=(name,cell,over={})=>{const kind=over.kind||'speed',r={...newRow(kind,1,name),...over};return cellStats(r,cell,{dist:'yd',mas:'',...over});};
+test('distance, time and rest read the ways a coach writes them',()=>{
+  for(const [t,u,dist,secs] of [['20','yd',18.288,null],['20m','yd',20,null],['10+10yd','m',18.288,null],['5-10yd','yd',6.858,null],['60yd 8-10s','yd',54.864,9],['1:30','yd',null,90],['2 min','yd',null,120],['15','s',null,15],['1km','m',1000,null],['','yd',null,null]]){
+    const r=readWork(t,u);assert.ok(r,t);dist===null?assert.equal(r.dist,null):near(r.dist,dist);assert.equal(r.secs,secs,t);}
+  for(const t of ['fast','20 bananas','20yd 30yd','0yd','10+yd','-5yd'])assert.equal(readWork(t,'yd'),null,t);
+  assert.deepEqual(readRest('30s/3min'),{reps:30,sets:180});assert.deepEqual(readRest('40s/2-3min'),{reps:40,sets:150});assert.deepEqual(readRest('90'),{reps:90,sets:null});assert.deepEqual(readRest('walk back'),{reps:null,sets:null});assert.deepEqual(readRest('2m'),{reps:120,sets:null});assert.deepEqual(readRest('3/5min'),{reps:180,sets:300});
+});
+test('speed and conditioning volume',()=>{
+  near(run('2-Point Start',c('1','4','10yd','95')).dist,40*.9144);near(run('Half-Kneeling Start',c('','3ea','10')).dist,60*.9144);
+  assert.equal(run('Broad Jump',c('3','4')).contacts,12);assert.equal(run('L Jump',c('2','3ea')).contacts,12);assert.equal(run('Med Ball Overhead Throw for Height',c('3','3')).contacts,0);assert.equal(run('1-2 Cut',c('1','2ea')).drillReps,4);
+  const t=run('60-yd Tempo',c('2','5','60yd 8-10s','85','30s/3min'),{kind:'cond'});assert.equal(t.work,90);assert.equal(t.total,90+8*30+180);near(t.dist,600*.9144);
+  assert.equal(run('Extensive Run',c('3','1','8min','','2min'),{kind:'cond'}).total,24*60+240);
+  assert.equal(run('Extensive Run',c('3','1','8min'),{kind:'cond'}).total,null);
+  const m=run('Tempo Strides',c('3','6','15s','130','40s'),{kind:'cond',mas:4,basis:'mas'});near(m.perRep,78);assert.equal(m.est,true);
+  assert.deepEqual(run('2-Point Start',c('x','4','huh','fast')).bad,['sets','work','int']);assert.equal(run('2-Point Start',c('','','','','')).filled,false);
+  const p=newPlan({weeks:2,days:1});const r=p.run.speed[0].rows[0];Object.assign(r,newRow('speed',2,'2-Point Start'));r.cells=[c('1','4','10yd','95'),c('1','5','10yd','90')];
+  const [a,b]=runTotals(p,'speed');near(a.goalDist.accel,40*.9144);near(a.fast,40*.9144);assert.equal(b.fast,0);assert.equal(b.intSum/b.intDist,90);
+});
+test('weeks progress from the last loading week, deloads drop volume',()=>{
+  const r=newRow('cond',4,'Tempo Strides');r.basis='mas';r.cells[0]=c('3','6','15s','130','40s/2min');
+  const out=progressRow(r,[{type:'load'},{type:'load'},{type:'deload'},{type:'load'}],0,{reps:2,rest:-5});
+  assert.deepEqual(out.map(x=>[x.sets,x.reps,x.work,x.rest]),[['3','6','15s','40s/2min'],['3','8','15s','35s/2min'],['2','8','15s','35s/2min'],['3','10','15s','30s/2min']]);
+  const one=newRow('speed',2,'Flying Sprint');one.cells[0]=c('1','5ea','20+10yd','98','full');
+  assert.deepEqual(progressRow(one,[{type:'load'},{type:'load'}],0,{work:5,int:5})[1],c('1','5ea','25+10yd','100','full'));assert.deepEqual(progressRow(one,[{type:'load'},{type:'deload'}],0,{})[1].reps,'3ea');
+  assert.deepEqual(copyAcross(one)[1],one.cells[0]);
+});
+test('drill lists have no repeats, every goal has drills, and search works',()=>{
+  for(const kind of ['speed','cond']){const n=DRILLS[kind].flatMap(s=>s.drills.map(d=>d.name.toLowerCase()));assert.equal(new Set(n).size,n.length);assert.ok(DRILLS[kind].every(s=>s.drills.length>3));}
+  assert.equal(findDrill('speed','flying 10').goal,'maxv');assert.deepEqual(searchDrills('speed','pro agility').map(s=>s.id),['agil']);assert.equal(findDrill('speed','constructor'),null);
+});
+test('every progression reads cleanly, from known drills, for all its weeks',()=>{
+  assert.equal(new Set(PROGRESSIONS.map(x=>x.id)).size,PROGRESSIONS.length);
+  for(const x of PROGRESSIONS)for(const {row} of progressionRows(x)){
+    assert.ok(findDrill(x.kind,row.name),`${x.id} ${row.name}`);assert.equal(row.cells.length,weeksOf(x),x.id);
+    for(const k of ['work','int','rest']){const src=x.rows.find(r=>r[0]===row.name)[{work:2,int:3,rest:4}[k]];if(Array.isArray(src))assert.equal(src.length,weeksOf(x),`${x.id} ${k}`);}
+    for(const cell of row.cells)assert.deepEqual(cellStats(row,cell,{mas:''}).bad,[],`${x.id} ${row.name}`);
+  }
+});
+test('old plans gain empty speed and conditioning pages; bad ones are repaired; weeks stay aligned',()=>{
+  const old=newPlan({weeks:3,days:1});delete old.run;delete old.dist;const p=normalizePlan(JSON.parse(JSON.stringify(old)));
+  assert.equal(p.run.speed[0].rows[0].cells.length,3);assert.equal(p.dist,'yd');assert.equal(p.mas,'');
+  const bad=normalizePlan({...old,run:{speed:[{name:7,rows:[{goal:'nope',unit:'__proto__',cells:[{sets:5,reps:'3'}]},null]}],cond:'x'}});
+  assert.deepEqual(bad.run.speed[0].rows[0].cells[0],c('','3'));assert.equal(bad.run.speed[0].rows[0].goal,'accel');assert.equal(bad.run.cond[0].rows.length,1);
+  p.run.speed[0].rows[0].cells[1].reps='4';addWeek(p,{label:'x',type:'load'},1,1);assert.deepEqual(p.run.speed[0].rows[0].cells.map(x=>x.reps),['','4','4','']);
+  assert.notEqual(p.run.speed[0].rows[0].cells[1],p.run.speed[0].rows[0].cells[2]);assert.ok(runRows(p).every(r=>r.cells.length===4&&r.cells.every(x=>!cellFilled(x)||x.reps==='4')));
+  assert.deepEqual(normalizePlan(JSON.parse(JSON.stringify(p))).run,p.run);
+});
+test('TeamBuildr page lists lifts, then speed, then conditioning for each day',()=>{
+  const p=planFromPreset(PRESETS[0],SPLITS[1],'T');Object.assign(p.run.speed[0].rows[0],newRow('speed',4,'Flying 10'));p.run.speed[0].rows[0].cells[0]=c('1','3','10+10yd','95-100','3min');
+  Object.assign(p.run.cond[0].rows[0],newRow('cond',4,'Tempo Strides'),{basis:'mas'});p.run.cond[0].rows[0].cells[0]=c('3','6','15s','130','40s/2min');p.mas=4;
+  const d=tbDays(p,0);assert.deepEqual(d.map(x=>x.title),['Day 1','Day 1 speed','Day 1 conditioning','Day 2','Day 3']);
+  assert.equal(d[1].exercises[0].line,'1 x 3 x 10+10yd; 95-100% speed; 3min rest');assert.equal(d[2].exercises[0].line,'3 x 6 x 15s; 130% MAS; 40s rest, 2min between sets; about 85 yd per rep');
+  assert.match(tbCsv(p),/Day 1 speed,,Flying 10,1,3,,,10\+10yd,95-100% speed; 3min rest/);
 });

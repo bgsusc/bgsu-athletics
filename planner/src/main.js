@@ -2,7 +2,9 @@ import './styles.css';
 import {cellTotals,weekTotals,avgIntensity,METRICS,compareIndex,change,isJump} from './metrics.js';
 import {parseGroup} from './parse.js';
 import {linesOf,cellOf,lineText,spreadPct} from './quick.js';
-import {tbWeek,tbCsv} from './teambuildr.js';
+import {tbDays,tbCsv} from './teambuildr.js';
+import {createRunView} from './run-view.js';
+import {runRows,cellFilled,blankCell} from './running.js';
 import {COMMON,LIBRARY,plainName,searchLibrary} from './exercises.js';
 import {fillRight} from './progress.js';
 import {PRESETS,SPLITS,APRE_TABLE} from './presets.js';
@@ -31,7 +33,7 @@ let undo=[],redo=[],lastKey=null,lastJson=JSON.stringify(plan),saveError='';
 function persist(){
   try{plan.updated=Date.now();store.save(plan);saveError='';}
   catch{saveError='Not saved: this browser is blocking or out of storage. Use Export to keep a copy.';}
-  const s=$('#save-state');if(s){s.textContent=saveError||'Saved in this browser';s.classList.toggle('bad',!!saveError);}
+  const s=$('#save-state');if(s){s.textContent=saveError||'Saved';s.classList.toggle('bad',!!saveError);}
 }
 // Call after changing `plan`. Repeated edits of the same field (key) are one undo step.
 function touched(key=null){
@@ -112,7 +114,7 @@ function board(){
       <tr class="add-row"><td class="side"><button type="button" data-act="add-ex" data-id="${d.id}">+ Exercise</button></td><td colspan="${n+1}"></td></tr></tbody>`).join('')}
     </table></div><button type="button" class="btn" data-act="add-day">+ Training day</button>`;
 }
-const weekMenu=(w,i)=>`<select data-act="week" data-w="${i}" aria-label="${esc(w.label)} actions"><option value="">⋯</option><option value="copy">Duplicate week</option><option value="clear">Clear week</option>${plan.weeks.length>1?'<option value="delete">Delete week</option>':''}</select>`;
+const weekMenu=(w,i)=>`<select data-act="week" data-w="${i}" aria-label="${esc(w.label)} actions"><option value="">⋯</option><option value="copy">Duplicate week</option><option value="type">${w.type==='deload'?'Mark as loading week':'Mark as deload week'}</option><option value="clear">Clear week</option>${plan.weeks.length>1?'<option value="delete">Delete week</option>':''}</select>`;
 const dayHead=(d,di)=>`<div class="day-head">${dayTag(d,di)}<input data-f="day-name" data-id="${d.id}" value="${esc(d.name)}" aria-label="Day name" maxlength="60">
         <select data-act="day" data-id="${d.id}" aria-label="${esc(d.name)} actions"><option value="">⋯</option>${di?'<option value="up">Move up</option>':''}${di<plan.days.length-1?'<option value="down">Move down</option>':''}<option value="copy">Duplicate day</option><option value="delete">Delete day</option></select></div>`;
 const pickButton=e=>`<button type="button" class="pick" data-act="pick" data-id="${e.id}" title="Choose from the exercise list" aria-label="Choose ${esc(e.name||'an exercise')} from the exercise list">☰</button>`;
@@ -121,7 +123,7 @@ const badField=l=>{const t=lineText(l);return !t||parseGroup(t)?'':parseGroup(li
 // A day shows everything planned for it; a coach can fold it down to its main lift (the first exercise).
 function quick(){
   const n=plan.weeks.length;
-  return `<div class="board-wrap quick-wrap" tabindex="-1"><table class="quick"><thead><tr><th class="side" rowspan="2">Exercise</th>${plan.weeks.map((w,i)=>`<th colspan="3" class="wk ${w.type}"><div class="wk-head"><input data-f="week-label" data-w="${i}" value="${esc(w.label)}" aria-label="Week ${i+1} name" maxlength="40">${weekMenu(w,i)}</div></th>`).join('')}</tr>
+  return `<div class="board-wrap quick-wrap" tabindex="-1"><table class="quick"><thead><tr><th class="side" rowspan="2">Exercise</th>${weekHeads(3)}</tr>
     <tr class="srp">${plan.weeks.map(w=>['Sets','Reps','%'].map((x,k)=>`<th class="${k?'':'wk '}${w.type}">${x}</th>`).join('')).join('')}</tr></thead>
     ${plan.days.map((d,di)=>{
       const shown=ui.folded[d.id]?d.exercises.slice(0,1):d.exercises;
@@ -129,6 +131,7 @@ function quick(){
     }).join('')}
     </table></div><div class="plan-bar"><button type="button" class="btn" data-act="add-day">+ Training day</button>${n<MAX_WEEKS?'<button type="button" class="btn" data-act="add-week">+ Week</button>':''}</div>`;
 }
+const weekHeads=span=>plan.weeks.map((w,i)=>`<th colspan="${span}" class="wk ${w.type}"><div class="wk-head"><input data-f="week-label" data-w="${i}" value="${esc(w.label)}" aria-label="Week ${i+1} name" maxlength="40">${weekMenu(w,i)}</div></th>`).join('');
 const dayTag=(d,i)=>{const n=dayNumber(d.name,i);return n?`<span class="day-no">${n}</span>`:'';};
 const dayLine=(d,di)=>{
   const more=d.exercises.length-1;
@@ -167,7 +170,11 @@ function pickScheme(id){
   if(!p)return;
   if(p.rows[0].day||!named.length||plan.days.some(d=>d.exercises.some(hasContent)))return startPreset(id);
   edit(()=>{
-    plan.weeks=p.weeks.map(w=>({...w}));plan.days.forEach(d=>d.exercises.forEach(e=>{e.cells=p.weeks.map(()=>'');}));
+    // Speed and conditioning already planned in later weeks keeps those weeks.
+    const keep=Math.max(p.weeks.length,...runRows(plan).map(r=>r.cells.findLastIndex(cellFilled)+1));
+    plan.weeks=[...p.weeks.map(w=>({...w})),...plan.weeks.slice(p.weeks.length,keep)];
+    plan.days.forEach(d=>d.exercises.forEach(e=>{e.cells=plan.weeks.map(()=>'');}));
+    runRows(plan).forEach(r=>{r.cells=plan.weeks.map((_,w)=>r.cells[w]||blankCell());});
     for(const [d,e] of named)applyPreset(plan,d,e,p);
   });
 }
@@ -211,13 +218,13 @@ function sheet(){
 }
 // ── TeamBuildr: one week at a time, each box ready to copy ──
 function teambuildr(){
-  const n=plan.weeks.length,w=ui.tbWeek=Math.min(Number(ui.tbWeek)||0,n-1),days=tbWeek(plan,w,!!ui.whole);
+  const n=plan.weeks.length,w=ui.tbWeek=Math.min(Number(ui.tbWeek)||0,n-1),days=tbDays(plan,w,!!ui.whole);
   const copy=(v,label)=>v?`<button type="button" class="copy" data-copy="${esc(v)}" title="Copy ${label}">${esc(v)}</button>`:'';
   return `<div class="sheet-bar"><button type="button" class="btn" data-act="tb-week" data-to="${w-1}" ${w?'':'disabled'}>← Week</button><label>Week <select data-ui="tbWeek">${plan.weeks.map((x,i)=>opt(i,x.label,w)).join('')}</select></label><button type="button" class="btn" data-act="tb-week" data-to="${w+1}" ${w<n-1?'':'disabled'}>Week →</button>
       <label>Percentages <select data-ui="whole">${opt('','Nearest 0.5',ui.whole)}${opt('1','Whole numbers',ui.whole)}</select></label><button type="button" class="btn" data-act="tb-csv">Download all weeks (CSV)</button><button type="button" class="btn" data-act="print">Print</button></div>
     <p class="small">Click any box to copy it, then paste it into the same box in TeamBuildr. Percentages are of the 1RM shown under Max.</p>
     <h2 class="sheet-title">${esc(plan.name)}: ${esc(plan.weeks[w].label)}${plan.start?` <span class="small">${weekDate(w)}</span>`:''}</h2>
-    ${days.map(d=>`<section class="sheet-day tb"><h3>${esc(d.name)}</h3><table><thead><tr>${['#','Exercise','Sets','Reps','%','Max','Notes'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${d.exercises.map(e=>`<tr><td>${esc(e.tag)}</td><td>${e.name==='Unnamed exercise'?e.name:copy(e.name,'exercise')}</td><td>${copy(e.sets,'sets')}</td><td>${copy(e.reps,'reps')}</td><td>${copy(e.pct,'percentages')}</td><td>${e.pct&&!e.max?'<span class="small">Choose a max on the Board</span>':esc(e.max)}</td><td>${copy(e.notes,'notes')}${e.unread?`<div class="cell-error">⚠ Part of this can’t be read: ${esc(e.unread)}</div>`:''}</td></tr>`).join('')}</tbody></table></section>`).join('')||'<p>Nothing planned this week.</p>'}`;
+    ${days.map(d=>d.kind?`<section class="sheet-day tb"><h3>${esc(d.title)}</h3><table><thead><tr>${['Drill','Sets','Reps','Distance / time','Notes','All in one line'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${d.exercises.map(e=>`<tr><td>${e.name==='Unnamed drill'?e.name:copy(e.name,'name')}</td><td>${copy(e.sets,'sets')}</td><td>${copy(e.reps,'reps')}</td><td>${copy(e.work,'distance or time')}</td><td>${copy(e.notes,'notes')}${e.unread?`<div class="cell-error">⚠ Check ${esc(e.unread)}</div>`:''}</td><td>${copy(e.line,'the whole line')}</td></tr>`).join('')}</tbody></table></section>`:`<section class="sheet-day tb"><h3>${esc(d.title)}</h3><table><thead><tr>${['#','Exercise','Sets','Reps','%','Max','Notes'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${d.exercises.map(e=>`<tr><td>${esc(e.tag)}</td><td>${e.name==='Unnamed exercise'?e.name:copy(e.name,'exercise')}</td><td>${copy(e.sets,'sets')}</td><td>${copy(e.reps,'reps')}</td><td>${copy(e.pct,'percentages')}</td><td>${e.pct&&!e.max?'<span class="small">Choose a max on the Board</span>':esc(e.max)}</td><td>${copy(e.notes,'notes')}${e.unread?`<div class="cell-error">⚠ Part of this can’t be read: ${esc(e.unread)}</div>`:''}</td></tr>`).join('')}</tbody></table></section>`).join('')||'<p>Nothing planned this week.</p>'}`;
 }
 async function copyBox(b){
   try{await navigator.clipboard.writeText(b.dataset.copy);b.classList.add('copied');$('#save-state').textContent=`Copied ${b.dataset.copy}`;}
@@ -242,17 +249,19 @@ function sheetOne(w){
     ${days.map(d=>`<section class="sheet-day"><h3>${esc(d.name)}</h3>${d.exercises.length?d.exercises.map(e=>`<div class="sheet-ex"><h4>${e.tag?`<span>${esc(e.tag)}</span> `:''}${esc(e.name)}</h4>${e.unread?`<p class="cell-error">⚠ Part of this cell can’t be read: ${esc(e.unread)}</p>`:''}
       ${e.sets.length?`<table><tr><th>Set</th>${e.sets.map(s=>`<td>${s.n}</td>`).join('')}</tr><tr><th>Reps</th>${e.sets.map(s=>`<td><b>${esc(s.reps)}</b></td>`).join('')}</tr>${[['pct','% of 1RM'],['other','Effort'],['weight','Weight'],['note','Notes']].filter(([k])=>e.sets.some(s=>s[k])).map(([k,l])=>`<tr><th>${l}</th>${e.sets.map(s=>`<td>${esc(s[k])}</td>`).join('')}</tr>`).join('')}</table>`:''}</div>`).join(''):'<p class="small">Nothing planned.</p>'}</section>`).join('')}`;
 }
+const isRun=()=>ui.view==='speed'||ui.view==='cond';
+const runs=createRunView({plan:()=>plan,$,esc,opt,store,touched,edit,render,dialog,deltaHtml,dayTag,weekHeads,say:t=>{const n=$('#run-note');if(n)n.textContent=t;}});
 function render(){
   if(ui.scope.startsWith('ex:')&&!find(ui.scope.slice(3)))ui.scope='all';
   if(ui.scope.startsWith('day:')&&!plan.days.some(d=>`day:${d.id}`===ui.scope))ui.scope='all';
   const wrap=$('.board-wrap'),pos=wrap?[wrap.scrollLeft,wrap.scrollTop]:[0,0];
   const list=store.list();if(!list.some(p=>p.id===plan.id))list.unshift({id:plan.id,name:plan.name});
   const history=`<button type="button" class="btn" id="undo" data-act="undo" ${undo.length?'':'disabled'}>Undo</button><button type="button" class="btn" id="redo" data-act="redo" ${redo.length?'':'disabled'}>Redo</button>`;
-  app.innerHTML=`<header class="top"><span class="mark">BGSU</span><h1>Program Planner</h1><nav><button type="button" class="${ui.view==='quick'?'on':''}" data-view="quick">Quick plan</button><button type="button" class="${ui.view==='board'?'on':''}" data-view="board">Board</button><button type="button" class="${ui.view==='sheet'?'on':''}" data-view="sheet">Entry sheet</button><button type="button" class="${ui.view==='tb'?'on':''}" data-view="tb">TeamBuildr</button></nav><span id="save-state" class="save${saveError?' bad':''}" role="status">${esc(saveError||'Saved in this browser')}</span><button type="button" data-act="help">Help</button><a href="../">Sports Home</a></header>
-    <main>${ui.view==='quick'?`<div class="plan-bar"><label class="scheme">Set &amp; rep scheme <select data-ui="scheme"><option value="">Choose a scheme…</option>${presetGroups(allPresets(),'')}</select></label>
+  app.innerHTML=`<header class="top"><span class="mark">BGSU</span><h1>Program Planner</h1><nav><button type="button" class="${ui.view==='quick'?'on':''}" data-view="quick">Quick plan</button>${[['speed','Speed &amp; agility'],['cond','Conditioning']].map(([v,t])=>`<button type="button" class="${ui.view===v?'on':''}" data-view="${v}">${t}</button>`).join('')}<button type="button" class="${ui.view==='board'?'on':''}" data-view="board">Board</button><button type="button" class="${ui.view==='sheet'?'on':''}" data-view="sheet">Entry sheet</button><button type="button" class="${ui.view==='tb'?'on':''}" data-view="tb">TeamBuildr</button></nav><span id="save-state" class="save${saveError?' bad':''}" role="status">${esc(saveError||'Saved')}</span><button type="button" data-act="help">Help</button><a href="../">Sports Home</a></header>
+    <main>${ui.view==='quick'||isRun()?`<div class="plan-bar">${isRun()?runs.bar(ui.view):`<label class="scheme">Set &amp; rep scheme <select data-ui="scheme"><option value="">Choose a scheme…</option>${presetGroups(allPresets(),'')}</select></label>`}
       <label>My plans <select data-ui="plan">${list.map(p=>opt(p.id,p.id===plan.id?plan.name:p.name,plan.id)).join('')}</select></label><label>Name <input data-f="plan-name" value="${esc(plan.name)}" maxlength="100"></label>
-      <button type="button" class="btn" data-act="blank">Blank page</button><button type="button" class="btn" data-act="print">Print</button><span class="gap"></span>${history}</div>
-    ${quick()}<p class="small">Tab moves across and Enter moves down. In the % box you can also type 85 TM, RPE8, BW or 225lb.</p>`:`<div class="plan-bar"><label>Plan <select data-ui="plan"><optgroup label="Your plans">${list.map(p=>opt(p.id,p.id===plan.id?plan.name:p.name,plan.id)).join('')}</optgroup>${presetGroups(allPresets(),'','preset:')}</select></label>
+      ${isRun()?'':'<button type="button" class="btn" data-act="blank">Blank page</button>'}<button type="button" class="btn" data-act="print">Print</button><span class="gap"></span>${history}</div>
+    ${isRun()?`<p id="run-note" class="run-note" role="status"></p>${runs.html(ui.view)}`:`${quick()}<p class="small">Tab moves across and Enter moves down. In the % box you can also type 85 TM, RPE8, BW or 225lb.</p>`}`:`<div class="plan-bar"><label>Plan <select data-ui="plan"><optgroup label="Your plans">${list.map(p=>opt(p.id,p.id===plan.id?plan.name:p.name,plan.id)).join('')}</optgroup>${presetGroups(allPresets(),'','preset:')}</select></label>
       <button type="button" class="btn primary" data-act="new">New plan</button><button type="button" class="btn" data-act="dup-plan">Duplicate</button><button type="button" class="btn" data-act="export">Export</button><button type="button" class="btn" data-act="import">Import</button><button type="button" class="btn" data-act="del-plan">Delete</button>
       <span class="gap"></span>${history}</div>
     <div class="plan-bar"><label>Name <input data-f="plan-name" value="${esc(plan.name)}" maxlength="100"></label><label>Team / group <input data-f="plan-group" value="${esc(plan.group)}" maxlength="100"></label><label>Start date <input type="date" data-f="plan-start" value="${plan.start}"></label><button type="button" class="btn" data-act="settings" aria-expanded="${ui.settings}">Maxes &amp; settings</button></div>
@@ -263,7 +272,7 @@ function render(){
 // Recompute numbers in place while typing, without rebuilding the inputs.
 function refresh(exId=null){
   for(const m of document.querySelectorAll('[data-meta]'))if(!exId||m.dataset.meta===exId)m.innerHTML=cellMeta(find(m.dataset.meta).ex,Number(m.dataset.w));
-  if(ui.view==='quick')return;
+  if(ui.view==='quick'||isRun())return;
   if(ui.view!=='board'){$('#sheet').innerHTML=ui.view==='tb'?teambuildr():sheet();return;}
   const s=summary();for(const c of document.querySelectorAll('[data-sum]'))c.innerHTML=s[c.dataset.w][c.dataset.sum];
 }
@@ -276,13 +285,13 @@ function relabel(){
   document.querySelectorAll('[data-date]').forEach(el=>{el.textContent=weekDate(Number(el.dataset.date));});
   document.querySelectorAll('select[data-f="lift"]').forEach(el=>{el.innerHTML=liftOptions(find(el.dataset.id).ex);});
   document.querySelectorAll('textarea[data-f="cell"]').forEach(el=>el.setAttribute('aria-label',`${find(el.dataset.id).ex.name||'exercise'}, ${plan.weeks[el.dataset.w].label}`));
-  if(ui.view==='board')refresh();else if(ui.view!=='quick')render();
+  if(ui.view==='board')refresh();else if(ui.view!=='quick'&&!isRun())render();
 }
 
 // ── Field edits ──
 const planFields={'plan-name':['name'],'plan-group':['group'],'plan-start':['start'],'plan-round':['round',0,50],'plan-tm':['tm',50,100],'plan-jump':['jump',1,200]};
 app.addEventListener('input',ev=>{
-  const el=ev.target,f=el.dataset.f;if(!f||el.tagName==='SELECT')return;
+  const el=ev.target,f=el.dataset.f;if(!f||el.tagName==='SELECT'||runs.input(el))return;
   const key=`${f}:${el.dataset.id||''}:${el.dataset.w||''}`;
   if(f==='cell'){
     find(el.dataset.id).ex.cells[el.dataset.w]=el.value;el.rows=Math.max(1,el.value.split('\n').length);
@@ -313,6 +322,7 @@ app.addEventListener('change',ev=>{
   const el=ev.target,{f,act,ui:u,id,w}=el.dataset;
   if(el.id==='file'){importFile(el.files[0]);el.value='';return;}
   if(u){
+    if(u==='prog'){runs.addProgression(el.value);$('[data-ui="prog"]').focus();return;}
     if(u==='scheme'){pickScheme(el.value);$('[data-ui="scheme"]').focus();return;}
     if(u==='plan'&&el.value.startsWith('preset:')){startPreset(el.value.slice(7));$('[data-ui="plan"]').focus();return;}
     if(u==='plan'){const p=store.get(el.value);if(p){store.open(p.id);openPlan(p);}return;}
@@ -321,6 +331,7 @@ app.addEventListener('change',ev=>{
   if(act&&el.tagName==='SELECT'){const v=el.value;el.value='';if(v)menu(act,v,id,Number(w));return;}
   // After the browser has moved focus, so a redraw can put it back.
   if(f==='g'){const at={...el.dataset};setTimeout(()=>{if(ui.view==='quick'&&find(at.id)&&gridInputs(at.id,at.w).length)settleGrid(at);});return;}
+  if(runs.change(el))return;
   if(f==='lift'||f==='category'){find(id).ex[f]=el.value;touched();refresh();}
   else if(f==='week-type'){edit(()=>{plan.weeks[w].type=el.value;});$(`[data-f="week-type"][data-w="${w}"]`)?.focus();}
   // Switching units converts the maxes; weights typed with lb/kg keep their own unit.
@@ -331,6 +342,7 @@ const copyAcross=ex=>{const i=ex.cells.findIndex(c=>c.trim());if(i>=0)edit(()=>{
 const move=(list,i,d)=>{const [x]=list.splice(i,1);list.splice(i+d,0,x);};
 const copyEx=e=>({...structuredClone(e),id:uid()});
 function menu(act,v,id,w){
+  if(runs.menu(act,v,id,ui.view))return;
   if(act==='ex'){
     const {day,i,ex}=find(id);
     if(v.startsWith('day:'))return menu('day',v.slice(4),day.id);
@@ -346,17 +358,19 @@ function menu(act,v,id,w){
     if(v==='copy'&&plan.days.length<14)plan.days.splice(i+1,0,{id:uid(),name:`${d.name} copy`.slice(0,60),exercises:d.exercises.map(copyEx)});
   });
   else if(act==='week')edit(()=>{
+    const run=isRun();
     const each=fn=>plan.days.forEach(d=>d.exercises.forEach(fn));
     if(v==='copy')addWeek(plan,{...plan.weeks[w],label:`${plan.weeks[w].label} copy`.slice(0,40)},w+1,w);
-    if(v==='clear')each(e=>{e.cells[w]='';});
-    if(v==='delete'){plan.weeks.splice(w,1);each(e=>e.cells.splice(w,1));}
+    if(v==='clear'){if(run)plan.run[ui.view].forEach(d=>d.rows.forEach(r=>{r.cells[w]=blankCell();}));else each(e=>{e.cells[w]='';});}
+    if(v==='delete'){plan.weeks.splice(w,1);each(e=>e.cells.splice(w,1));runRows(plan).forEach(r=>r.cells.splice(w,1));}
+    if(v==='type')plan.weeks[w].type=plan.weeks[w].type==='deload'?'load':'deload';
   });
 }
 app.addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b)return;
   if(b.dataset.view){ui.view=b.dataset.view;render();return;}
   if(b.dataset.copy){copyBox(b);return;}
-  const {act,id}=b.dataset;
+  const {act,id}=b.dataset;if(runs.click(act,id,ui.view))return;
   const actions={
     undo:()=>travel(undo,redo),redo:()=>travel(redo,undo),
     'add-week':()=>edit(()=>addWeek(plan)),
@@ -380,6 +394,7 @@ app.addEventListener('click',ev=>{
 app.addEventListener('keydown',ev=>{
   const mod=ev.ctrlKey||ev.metaKey,k=ev.key.toLowerCase(),typing=/^(INPUT|TEXTAREA)$/.test(ev.target.tagName);
   if(mod&&!typing&&(k==='z'||k==='y')){ev.preventDefault();k==='y'||ev.shiftKey?travel(redo,undo):travel(undo,redo);return;}
+  if(runs.key(ev))return;
   if(ev.target.dataset.f==='g'&&!ev.altKey&&['Enter','ArrowDown','ArrowUp'].includes(ev.key)){
     const {id,w,l,k}=ev.target.dataset,to=Number(l)+(ev.key==='ArrowUp'?-1:1);ev.preventDefault();
     if(gridInputs(id,w).some(i=>Number(i.dataset.l)===to))focusGrid({id,w,l:to,k});
@@ -509,7 +524,7 @@ function savePreset(ex){
 }
 // A new plan keeps the maxes, settings and team of the plan on screen.
 function openNew(p){
-  for(const k of ['unit','round','tm','jump'])p[k]=plan[k];
+  for(const k of ['unit','round','tm','jump','dist','mas'])p[k]=plan[k];
   p.lifts=structuredClone(plan.lifts);p.group=plan.group;
   openPlan(normalizePlan(p));persist();render();
 }
@@ -537,9 +552,10 @@ function newDialog(){
 }
 function helpDialog(){
   const rows=[['5x5 @75','5 sets of 5 at 75% of 1RM'],['5/3/1+ @75/85/95%TM','Three sets at different loads, last one max reps, % of training max'],['4x6 @RPE8','By effort (RPE or RIR)'],['3x8/side @50lb','Each side, with a set weight'],['10+ @100%10RM','Percent of a 10-rep max'],['3x30s · 3x20yd · 3x10 @BW','Time, distance, bodyweight'],['5x3 @80 (3s down)','Put notes in brackets']];
-  dialog('How to use the planner',`<p><b>Quick plan</b> is the simple grid: type sets, reps and % for each week, or pick a scheme for the whole page or for one exercise. It starts with one main lift per day; + adds an exercise to that day. “Main lift only” folds a day down to its first exercise. The ☰ button beside an exercise opens the full list by category, where you can also add your own exercises. <b>Board</b> and <b>Entry sheet</b> show the same plan with volume, intensity and weights. <b>TeamBuildr</b> lists each week the way TeamBuildr takes it, ready to copy box by box.</p><p>On the board, type sets into a week the way you’d write them on a whiteboard. Put different set groups on new lines.</p><table class="help">${rows.map(([a,b])=>`<tr><td><code>${esc(a)}</code></td><td>${esc(b)}</td></tr>`).join('')}</table>
+  dialog('How to use the planner',`<p><b>Quick plan</b> is the simple grid: type sets, reps and % for each week, or pick a scheme for the whole page or for one exercise. It starts with one main lift per day; + adds an exercise to that day. “Main lift only” folds a day down to its first exercise. The ☰ button beside an exercise opens the full list by category, where you can also add your own exercises. <b>Board</b> and <b>Entry sheet</b> show the same plan with volume, intensity and weights. <b>Speed &amp; agility</b> and <b>Conditioning</b> are the same kind of grid for sprints, agility, plyometrics and conditioning, with weekly volume at the bottom; they share this plan’s weeks. <b>TeamBuildr</b> lists each week the way TeamBuildr takes it, ready to copy box by box.</p><p>On the board, type sets into a week the way you’d write them on a whiteboard. Put different set groups on new lines.</p><table class="help">${rows.map(([a,b])=>`<tr><td><code>${esc(a)}</code></td><td>${esc(b)}</td></tr>`).join('')}</table>
     <p>A bare number after @ up to 120 is a percentage; above that it is a weight. Alt + arrow keys move between cells.</p>
     <h3>What the numbers mean</h3><ul><li><b>Volume load:</b> sets × reps × weight. Needs a max or a typed weight.</li><li><b>Relative volume:</b> reps × % of 1RM, added up. Needs no max, so it suits whole-team planning.</li><li><b>Average intensity:</b> average % of 1RM, weighted by reps.</li><li><b>▲ ▼:</b> change from the last loading week. ⚠ marks a rise over your limit.</li><li>Rep ranges count at the midpoint, max-rep sets at the written number, and “/side” counts both sides. Weights marked ~ are estimated from RPE.</li></ul>
+    <h3>Speed and conditioning totals</h3><ul><li>Distance is sets × reps × distance. Build-up distance counts, “3ea” counts both sides, and ranges count at the midpoint.</li><li>Jump contacts are sets × reps for plyometrics with no distance; throws are left out.</li><li>Work time needs a time per rep, such as 15s or 60yd 9s. Total time adds timed rests.</li><li>With a team MAS (maximal aerobic speed), % MAS work turns time into distance.</li></ul>
     <h3>APRE adjustments</h3><table class="help"><tr>${APRE_TABLE.head.map(h=>`<th>${h}</th>`).join('')}</tr>${APRE_TABLE.rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table>
     <h3>Saving</h3><p>Plans are saved only in this browser on this computer. Use Export to back up a plan or move it to another device.</p>`,'',null);
 }
