@@ -5,6 +5,7 @@ import {cellTotals,weekTotals,avgIntensity,compareIndex,change,isJump,rmFactor} 
 import {progressText,deloadText,fillRight} from '../src/progress.js';
 import {PRESETS,SPLITS} from '../src/presets.js';
 import {newPlan,newExercise,normalizePlan,applyPreset,planFromPreset,addWeek,createStore,EXERCISES,CATEGORIES} from '../src/store.js';
+import {linesOf,cellOf,spreadPct} from '../src/quick.js';
 import {sheetWeek,planCsv,groupSets} from '../src/sheet.js';
 
 const plan=(over={})=>({...newPlan({weeks:4,days:1}),...over});
@@ -134,6 +135,17 @@ test('side-by-side weeks group equal sets and keep empty weeks',()=>{
   assert.deepEqual(groupSets(e.sets).map(g=>[g.count,g.reps,g.pct,g.weight]),[[1,'5','49.5%','150 lb'],[1,'5','56.3%','170 lb'],[3,'10','60.8%','180 lb']]);
   assert.deepEqual(groupSets([]),[]);
   p.days[0].exercises[0].cells[2]='';assert.equal(sheetWeek(p,2)[0].exercises.length,0);assert.equal(sheetWeek(p,2,true)[0].exercises.length,1);
+});
+test('quick plan lines keep every preset exactly and survive half-typed entries',()=>{
+  const sets=c=>total(c).resolved.map(s=>[s.reps,s.pct,s.measure,s.each,s.note,s.rep.plus]);
+  for(const p of PRESETS)for(const r of p.rows)for(const c of r.cells)assert.deepEqual(sets(cellOf(linesOf(c))),sets(c),`${p.id}: ${c}`);
+  for(const c of ['3x8/side @50lb','4x6 @RPE8','3x30s','3x10 @BW','5x3 @80-85%','4x5 @225'])assert.deepEqual(sets(cellOf(linesOf(c))),sets(c),c);
+  assert.deepEqual(linesOf('5/3/1+ @75/85/95%TM').map(l=>[l.sets,l.reps,l.pct]),[['1','5','75 TM'],['1','3','85 TM'],['1','1+','95 TM']]);
+  assert.equal(cellOf([{sets:'5',reps:'5',pct:'75'}]),'5x5 @75');assert.equal(cellOf([{sets:'3',reps:'5/3/1',pct:'75, 85, 95'}]),'5/3/1 @75/85/95');
+  assert.equal(cellOf([{sets:'1',reps:'5',pct:'75'},{sets:'1',reps:'3',pct:'85'}]),'5/3 @75/85%');assert.equal(cellOf([{sets:'',reps:'',pct:''}]),'');
+  const three=linesOf('5/3/1+');three[0].pct='75/85/95 tm';assert.equal(cellOf(spreadPct(three,0)),'5/3/1+ @75/85/95%TM');
+  three[2].pct='90';assert.equal(spreadPct(three,0),null);
+  for(const l of [{sets:'5',reps:'',pct:''},{sets:'',reps:'',pct:'75'},{sets:'5',reps:'',pct:'75'},{sets:'5',reps:'5',pct:'7x'}]){const [b]=linesOf(cellOf([l]));assert.deepEqual([b.sets,b.reps,b.pct],[l.sets,l.reps,l.pct]);}
 });
 test('weeks stay aligned with cells',()=>{
   const p=plan();p.days[0].exercises[0].cells=['a','b','c','d'];addWeek(p,{label:'x',type:'load'},2,1);

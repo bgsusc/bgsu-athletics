@@ -19,8 +19,32 @@ try{
   const cell=(ex,w)=>page.locator('tr.ex').nth(ex).locator('textarea').nth(w);
 
   // Portal card opens it.
-  await page.goto(origin+'/');await page.locator('[data-tool="planner"]').click();await page.waitForSelector('.board');
+  await page.goto(origin+'/');await page.locator('[data-tool="planner"]').click();await page.waitForSelector('.quick');
   assert.equal(new URL(page.url()).pathname,'/planner/');
+
+  // Quick plan: the first page is only sets, reps and % per week. Scheme menu, typing, keyboard, copy across.
+  const g=(ex,w,l,k)=>page.locator('.q-ex').nth(ex).locator(`input[data-w="${w}"][data-l="${l}"][data-k="${k}"]`),vals=async(ex,w,l)=>Promise.all(['sets','reps','pct'].map(k=>g(ex,w,l,k).inputValue()));
+  const view=v=>page.locator(`[data-view="${v}"]`).click(),names=()=>page.locator('[data-ui="scheme"] option').count();
+  assert.ok(await names()>45,'every scheme is in the main menu');
+  await page.locator('[data-act="blank"]').click();await page.keyboard.type('Back Squat');
+  await page.keyboard.press('Tab');await g(0,0,0,'sets').click();
+  for(const t of ['5','5','70','5','5','75'])  {await page.keyboard.type(t);await page.keyboard.press('Tab');}
+  assert.deepEqual([await vals(0,0,0),await vals(0,1,0)],[['5','5','70'],['5','5','75']]);
+  await g(0,1,0,'pct').click();await page.keyboard.press('Enter');await page.keyboard.type('80');await page.keyboard.press('Shift+Tab');await page.keyboard.type('3');await page.keyboard.press('Shift+Tab');await page.keyboard.type('1');
+  await g(0,2,0,'reps').fill('5/3/1+');await g(0,2,0,'pct').fill('75/85/95 TM');await page.keyboard.press('Tab');await page.waitForTimeout(50);
+  assert.deepEqual(await vals(0,2,2),['1','1+','95 TM']);assert.equal(await page.evaluate(()=>`${document.activeElement.dataset.w}${document.activeElement.dataset.k}`),'3sets','typing place is kept');
+  await g(0,3,0,'sets').fill('4');await page.keyboard.press('Tab');await page.waitForTimeout(50);assert.equal(await g(0,3,0,'reps').getAttribute('aria-invalid'),'true');
+  await page.keyboard.type('6');await page.keyboard.press('Tab');await page.keyboard.type('72.5');await shot('quick');
+  await view('board');assert.deepEqual(await page.locator('tr.ex').first().locator('textarea').evaluateAll(n=>n.map(x=>x.value)),['5x5 @70','5x5 @75\n1x3 @80','5/3/1+ @75/85/95%TM','4x6 @72.5']);
+  await view('quick');await page.locator('[data-act="across"]').first().click();assert.deepEqual(await vals(0,3,0),['5','5','70']);await page.locator('#undo').click();assert.deepEqual(await vals(0,3,0),['4','6','72.5']);
+  await page.locator('[data-act="row-scheme"]').nth(1).selectOption('mj-plateau-5');assert.deepEqual(await vals(1,1,0),['5','5','72']);assert.deepEqual(await vals(0,0,0),['5','5','70'],'other exercises stay');
+  // Exercise names first, then one scheme for the whole page; on a filled page the scheme opens as its own plan.
+  await page.locator('[data-act="blank"]').click();await page.locator('[data-f="name"]').first().fill('Bench Press');await page.locator('[data-f="name"]').nth(1).fill('Hip Thrust');
+  await page.selectOption('[data-ui="scheme"]','baker-w1');assert.equal(await page.locator('.wk-head').count(),8);assert.deepEqual([await vals(1,1,0),await vals(2,0,0)],[['3','12','62.5'],['','','']]);
+  await page.selectOption('[data-ui="scheme"]','cowboy-squat');assert.equal(await page.locator('.q-ex').count(),3);
+  const mine=page.locator('[data-ui="plan"]');assert.equal(await mine.locator('option').count(),4);
+  // Put things back to the example plan.
+  for(let i=0;i<3;i++){await view('board');await page.locator('[data-act="del-plan"]').click();await page.locator('dialog [type="submit"]').click();}
   assert.equal(await page.locator('tr.ex').count(),8,'example plan: 4 lifts + 4 BBB rows');
   await shot('board');
 
@@ -75,7 +99,7 @@ try{
   // Scope, metric, reload keeps the plan.
   await page.selectOption('#scope','cat:Squat');await page.selectOption('#metric','rel');
   assert.match(await page.locator('[data-sum="vol"]').first().innerText(),/1,750/);
-  await page.reload();await page.waitForSelector('.board');
+  await page.reload();await page.locator('[data-view="board"]').click();
   assert.equal(await page.locator('[data-f="plan-name"]').inputValue(),'Off-season block 1');assert.equal(await cell(0,3).inputValue(),'3x5 @60%');
 
   // Entry sheet, CSV, export -> import.
@@ -101,7 +125,8 @@ try{
   await page.locator('[data-act="del-plan"]').click();await page.locator('dialog [type="submit"]').click();
   assert.equal((await saved()).length,before-1);
   await page.locator('[data-act="settings"]').click();
-  await page.setViewportSize({width:390,height:800});
+  await page.setViewportSize({width:390,height:800});await view('quick');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no page overflow on a phone');await shot('quick-phone');await view('board');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no page overflow on a phone');await shot('phone');
   await page.setViewportSize({width:1440,height:950});await page.locator('a[href="../"]').click();await page.waitForSelector('.sport-card');await shot('portal');
   assert.deepEqual(errors,[]);assert.deepEqual([...new Set(external)].filter(h=>!/^fonts\.(googleapis|gstatic)\.com$/.test(h)),[],'nothing is sent anywhere');
