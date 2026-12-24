@@ -9,6 +9,7 @@ runtime dependencies, no Supabase, no sign-in, no athlete data (maxes are exampl
 - `src/progress.js`: "Fill" (weekly steps, deloads).
 - `src/presets.js`: loading schemes and training-day splits. Cells are ordinary shorthand.
 - `src/store.js`: plan model, repair of imported files, localStorage, applying presets.
+- `src/quick.js`: Quick plan lines (sets, reps, %) to and from shorthand.
 - `src/sheet.js`: entry sheet and CSV (percentages converted to true 1RM).
 - `src/main.js`, `src/styles.css`: interface.
 
@@ -23,7 +24,11 @@ runtime dependencies, no Supabase, no sign-in, no athlete data (maxes are exampl
 - Saving: localStorage, one key per plan (`bgsu-planner:plan:<id>`). Sharing between coaches or
   devices would need a Supabase table, which is an owner decision.
 
-- The Plan menu lists saved plans, then every preset. Picking a preset opens it as a new plan on 4 days
+- Quick plan is the first page: a plain grid of sets, reps and % per week, no totals. It edits the same cells
+  as the board. Half-typed or unreadable entries are kept and flagged, not counted.
+- Quick plan's scheme menu fills a page that has exercise names but no sets; otherwise it opens the scheme as
+  a new plan. Each exercise has its own scheme menu too (without the whole-week presets).
+- The board's Plan menu lists saved plans, then every preset. Picking a preset opens it as a new plan on 4 days
   (New plan offers other splits). If nothing in it was changed, the next preset picked replaces it.
 - Entry sheet: four weeks side by side by default (equal sets grouped), or one week set by set.
 

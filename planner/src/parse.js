@@ -8,7 +8,7 @@ const HEAD=new RegExp(`^(?:(\\d+)\\s*(?:x|sets?\\s*(?:of|x)?)\\s*)?(${REP}(?:/${
 const LOADS=new RegExp(`^(${NUM}(?:-${NUM}|(?:/${NUM})*))\\s*(%|lbs?|#|kgs?)?\\s*(?:of\\s+)?(tm|e?1rm|\\d+rm)?$`);
 export const MAX_SETS=30;
 
-function splitGroups(text){
+export function splitGroups(text){
   const out=[];let depth=0,cur='';
   for(const c of String(text)){
     if(c==='(')depth++;
