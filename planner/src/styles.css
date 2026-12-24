@@ -79,8 +79,8 @@ thead tr:first-child .deload{background:var(--deload)}thead tr:first-child .test
 .quick thead tr:first-child .wk{height:38px}.quick .srp th{top:38px;font-size:12px;color:var(--ink2);padding:2px}
 .quick .deload,.quick thead .deload{background:var(--deload)}.quick .test,.quick thead .test{background:var(--test)}
 .wk-head{display:flex;align-items:center}.quick .wk-head input{flex:1;min-width:0;width:100px;border-color:transparent;background:transparent;font:700 18px 'Barlow Condensed',sans-serif;padding:3px 8px}.quick .wk-head select{width:36px;font-size:12px;padding:2px;border-color:transparent;background:transparent}
-.quick td input[data-f=g]{display:block;width:44px;height:34px;border:0;border-radius:0;background:transparent;text-align:center;font-weight:600;font-size:16px;padding:0 2px}
-.quick td input[data-k=reps]{width:52px}.quick td input[data-k=pct]{width:72px}
+.quick td input[data-f=g]{display:block;width:100%;min-width:44px;height:34px;border:0;border-radius:0;background:transparent;text-align:center;font-weight:600;font-size:16px;padding:0 2px}
+.quick td input[data-k=reps]{min-width:52px}.quick td input[data-k=pct]{min-width:72px}
 .quick td input[data-f=g]:focus{outline:2px solid var(--orange);outline-offset:-2px;background:#fff}.quick td input[aria-invalid=true]{box-shadow:inset 0 0 0 2px var(--bad)}
 .quick .noted{position:relative}.quick .noted::after{content:'';position:absolute;top:0;right:0;border:4px solid;border-color:var(--orange) var(--orange) transparent transparent}
 .pick{background:#fff;border:1px solid var(--line);border-radius:6px;padding:2px 8px;color:var(--ink2);flex:none}.pick:hover{border-color:var(--orange);color:var(--orange-ink)}
@@ -92,13 +92,15 @@ thead tr:first-child .deload{background:var(--deload)}thead tr:first-child .test
 .day-line button{border:0;background:none;color:var(--ink2);font-size:12px;font-weight:600;padding:3px 8px;border-radius:5px;white-space:nowrap}.day-line button:hover{background:var(--soft);color:var(--orange-ink)}.day-line :is([data-act=add-ex],[data-act=run-add]){font-size:18px;line-height:1}
 .quick .ex-name{align-items:center;gap:2px}.quick .ex-name input{border-color:transparent;padding:4px;font-size:16px}.quick .ex-name input:is(:hover,:placeholder-shown){border-color:var(--line)}.quick .ex-name .pick,.quick .more{border-color:transparent;background:transparent;color:var(--ink2);padding:4px 6px}.quick .q-ex:not(.q-day) .ex-name input{font-size:15px}.quick .more{width:28px;flex:none;appearance:none;text-align:center}.quick :is(.pick,.more):hover{border-color:var(--line)}
 .quick .q-day.one td input[data-f=g]{height:62px}
+.quick .wk-head{min-width:var(--week,0)}.quick-wrap{scroll-snap-type:x proximity;scroll-padding-left:240px}.quick thead .wk{scroll-snap-align:start}
+@media print{.quick .wk-head{min-width:0}.quick-wrap{max-height:none!important}}
 /* Speed and Conditioning */
-.runs .ex-name input{font-size:15px}.runs tbody td{height:1px}.runs tbody .run-cell{height:100%;grid-template-rows:minmax(34px,1fr) 26px}.quick.runs .run-cell input[data-f=r]:nth-child(-n+3){height:100%}
-.run-cell{display:grid;grid-template-columns:44px 44px 80px;width:168px}.run-cell input:nth-child(4){grid-column:1/3}.quick .run-cell input[data-f=r]{width:100%;height:34px;border:0;border-radius:0;background:transparent;text-align:center;font-weight:600;font-size:16px;padding:0 2px}
+.more-weeks{font-size:13px;color:var(--ink2)}.runs .ex-name input{font-size:14px}.runs tbody td{height:1px}.runs tbody .run-cell{height:100%;grid-template-rows:minmax(34px,1fr) 26px}.quick.runs .run-cell input[data-f=r]:nth-child(-n+3){height:100%}
+.run-cell{display:grid;grid-template-columns:44fr 44fr 80fr;min-width:168px}.run-cell input:nth-child(4){grid-column:1/3}.quick .run-cell input[data-f=r]{width:100%;height:34px;border:0;border-radius:0;background:transparent;text-align:center;font-weight:600;font-size:16px;padding:0 2px}
 .quick .run-cell input[data-k=int],.quick .run-cell input[data-k=rest]{height:26px;font-size:13px;font-weight:500;color:var(--ink2);border-top:1px solid var(--line)}.run-cell input:is([data-k=work],[data-k=reps],[data-k=rest]){box-shadow:inset 1px 0 0 var(--line)}.quick .run-cell input[data-k=work]{font-size:13px;padding:0}
 .quick .run-cell input[data-f=r]:focus{outline:2px solid var(--orange);outline-offset:-2px;background:#fff}.quick .run-cell input[aria-invalid=true]{box-shadow:inset 0 0 0 2px var(--bad)}.run-cell input::placeholder{color:#998b82;font-weight:400}
 .run-cell.head span{padding:2px}.goal{font-size:12px;color:var(--ink2);font-weight:500;padding:0 5px;min-height:17px}
-.quick tfoot th,.quick tfoot td{position:sticky;background:var(--soft);font-weight:500;font-size:13px;padding:3px 8px;white-space:nowrap}.quick tfoot .side{font-weight:600;z-index:2;padding:3px 13px;white-space:normal}.quick tfoot tr:first-child>*{border-top:2px solid var(--brown)}
+.quick tfoot th,.quick tfoot td{position:sticky;background:var(--soft);font-weight:500;font-size:13px;line-height:1.3;padding:2px 8px;white-space:nowrap}.quick tfoot .side{font-weight:600;z-index:2;padding:2px 13px;white-space:normal}.quick tfoot tr:first-child>*{border-top:2px solid var(--brown)}
 .quick tfoot{position:sticky;bottom:0;z-index:3}.run-note{margin:0 0 10px;font-size:13px;color:var(--ink2)}.run-note:empty{display:none}.num{width:90px}
 /* Exercise picker */
 .picker{width:min(860px,calc(100vw - 24px))}.pick-bar{display:flex;gap:8px;flex-wrap:wrap}.pick-bar input{flex:1 1 220px;font-size:16px}

@@ -250,7 +250,18 @@ function sheetOne(w){
       ${e.sets.length?`<table><tr><th>Set</th>${e.sets.map(s=>`<td>${s.n}</td>`).join('')}</tr><tr><th>Reps</th>${e.sets.map(s=>`<td><b>${esc(s.reps)}</b></td>`).join('')}</tr>${[['pct','% of 1RM'],['other','Effort'],['weight','Weight'],['note','Notes']].filter(([k])=>e.sets.some(s=>s[k])).map(([k,l])=>`<tr><th>${l}</th>${e.sets.map(s=>`<td>${esc(s[k])}</td>`).join('')}</tr>`).join('')}</table>`:''}</div>`).join(''):'<p class="small">Nothing planned.</p>'}</section>`).join('')}`;
 }
 const isRun=()=>ui.view==='speed'||ui.view==='cond';
-const runs=createRunView({plan:()=>plan,$,esc,opt,store,touched,edit,render,dialog,deltaHtml,dayTag,weekHeads,say:t=>{const n=$('#run-note');if(n)n.textContent=t;}});
+const runs=createRunView({plan:()=>plan,$,esc,opt,store,touched,edit,render,dialog,deltaHtml,dayTag,weekHeads,say:t=>{const n=$('#run-note');if(n)n.textContent=t;fit();}});
+// Fits the week grid to the screen: it ends above the bottom edge, and when a plan has more weeks than
+// fit side by side, the ones showing are whole. 174px is the narrowest a week can be.
+function fit(){
+  const w=$('.quick-wrap');if(!w)return;
+  w.style.maxHeight=`${Math.max(320,Math.floor(innerHeight-w.getBoundingClientRect().top-scrollY-64))}px`;
+  const room=w.parentElement.clientWidth-parseFloat(getComputedStyle(w.parentElement).paddingLeft)*2-2-(w.offsetWidth-w.clientWidth-2)-$('.side',w).offsetWidth,n=Math.floor(room/174);
+  const more=n>0&&plan.weeks.length>n;w.style.setProperty('--week',more?`${Math.floor(room/n)-3}px`:'0px');
+  const bar=w.nextElementSibling;let note=$('.more-weeks',bar);if(!note){note=document.createElement('span');note.className='more-weeks';$('[data-act="add-week"]',bar)?.after(note);}
+  note.textContent=more?`${plan.weeks.length} weeks in this plan. Swipe sideways to see the rest.`:'';
+}
+addEventListener('resize',fit);document.fonts?.ready.then(fit);
 function render(){
   if(ui.scope.startsWith('ex:')&&!find(ui.scope.slice(3)))ui.scope='all';
   if(ui.scope.startsWith('day:')&&!plan.days.some(d=>`day:${d.id}`===ui.scope))ui.scope='all';
@@ -267,7 +278,7 @@ function render(){
     <div class="plan-bar"><label>Name <input data-f="plan-name" value="${esc(plan.name)}" maxlength="100"></label><label>Team / group <input data-f="plan-group" value="${esc(plan.group)}" maxlength="100"></label><label>Start date <input type="date" data-f="plan-start" value="${plan.start}"></label><button type="button" class="btn" data-act="settings" aria-expanded="${ui.settings}">Maxes &amp; settings</button></div>
     ${settings()}${ui.view==='board'?board():`<div id="sheet">${ui.view==='tb'?teambuildr():sheet()}</div>`}`}</main>
     <datalist id="exercise-list">${[...new Set([...store.exercises().map(e=>e.name),...COMMON.exercises.map(e=>e.name),...Object.keys(EXERCISES)])].map(n=>`<option value="${esc(n)}">`).join('')}</datalist><dialog id="dialog"></dialog><input type="file" id="file" accept=".json,application/json" hidden>`;
-  const w=$('.board-wrap');if(w){w.scrollLeft=pos[0];w.scrollTop=pos[1];}
+  fit();const w=$('.board-wrap');if(w){w.scrollLeft=pos[0];w.scrollTop=pos[1];}
 }
 // Recompute numbers in place while typing, without rebuilding the inputs.
 function refresh(exId=null){

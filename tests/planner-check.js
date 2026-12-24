@@ -76,6 +76,10 @@ try{
   await page.locator('[data-f="plan-mas"]').fill('4');assert.match(await tot(),/Distance\s+1,535 yd/);await shot('conditioning');
   await page.reload();await view('cond');assert.deepEqual(await weekReps(0),['6','8','10','']);await view('tb');assert.match(await page.locator('#sheet').innerText(),/Day 1 speed[\s\S]*2-Point Start[\s\S]*Day 1 conditioning[\s\S]*Tempo Strides/);await shot('teambuildr-runs');
   await page.setViewportSize({width:1000,height:650});for(const v of ['quick','speed','cond']){await view(v);assert.deepEqual(await page.evaluate(()=>{const w=document.querySelector('.board-wrap');return [w.scrollWidth-w.clientWidth,document.querySelector('.top').offsetHeight<70];}),[0,true],`four weeks and the menu fit an iPad: ${v}`);}
+  // A long plan on a large iPad: the grid ends above the bottom of the screen and no week is cut in half.
+  await page.setViewportSize({width:1372,height:892});await view('quick');const wasWeeks=await page.locator('.wk-head').count();for(let i=wasWeeks;i<12;i++)await page.click('[data-act="add-week"]');
+  for(const v of ['quick','speed','cond']){await view(v);assert.deepEqual(await page.evaluate(()=>{const w=document.querySelector('.board-wrap'),b=w.getBoundingClientRect(),right=b.left+w.clientWidth;return {below:Math.max(0,b.bottom-innerHeight),cut:[...document.querySelectorAll('.wk-head')].map(h=>h.closest('th').getBoundingClientRect()).filter(r=>r.left<right-8&&r.right>right+8).length};}),{below:0,cut:0},`whole weeks on a large iPad: ${v}`);await shot(`ipad-${v}`);}
+  await view('quick');for(let i=wasWeeks;i<12;i++)await page.click('#undo');
   await page.setViewportSize({width:390,height:800});await view('speed');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'speed page fits a phone');await page.setViewportSize({width:1440,height:950});await view('quick');
   // Exercise names first, then one scheme for the whole page; on a filled page the scheme opens as its own plan.
   await page.locator('[data-act="blank"]').click();await page.locator('[data-f="name"]').first().fill('Bench Press');await page.locator('[data-f="name"]').nth(1).fill('Hip Thrust');
